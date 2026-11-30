@@ -1,0 +1,38 @@
+#!/bin/sh
+# Delete session data that lives in RAM (overlay upper layer, tmpfs, /run).
+#
+# On this live system "files" are tmpfs pages. Unlinking them frees the pages
+# and, with init_on_free=1 on the kernel cmdline, the kernel zeroes them on
+# free. Dropping the page cache does the same for cached file contents. What
+# is left (free memory, anything still mapped) is overwritten later by sdmem
+# in the systemd-shutdown hook.
+#
+#   wipe-ram-data           only runs while the system is shutting down
+#   wipe-ram-data --force   run now (emergency path; caller killed sessions)
+set -u
+
+grep -qw 'boot=live' /proc/cmdline || { echo "wipe-ram-data: not a live system, refusing" >&2; exit 1; }
+
+if [ "${1:-}" != "--force" ]; then
+	state="$(systemctl is-system-running 2>/dev/null || true)"
+	if [ "${state}" != "stopping" ]; then
+		echo "wipe-ram-data: system is '${state}', not shutting down; nothing done" >&2
+		exit 0
+	fi
+fi
+
+echo "wipe-ram-data: erasing session data from RAM"
+
+# Contents only (mindepth 1); -xdev keeps find on the filesystem it started on.
+for dir in \
+	/home /root /tmp /var/tmp \
+	/var/lib/i2pd /var/log /var/cache/fontconfig \
+	/etc/NetworkManager/system-connections /var/lib/NetworkManager \
+	/run/log/journal /run/i2plive/dns
+do
+	[ -d "${dir}" ] && find "${dir}" -xdev -mindepth 1 -delete 2>/dev/null
+done
+
+sync
+echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
+exit 0

@@ -1,0 +1,21 @@
+#!/bin/sh
+# Enable the privacy stack and remove services that leak or broadcast.
+set -e
+
+systemctl enable nftables.service
+systemctl enable i2pd.service
+chmod 0755 /usr/local/lib/i2plive/reseed-watch
+systemctl enable i2plive-reseed-watch.service
+systemctl enable NetworkManager.service
+
+for unit in \
+	avahi-daemon.service avahi-daemon.socket \
+	cups.service cups.socket cups.path cups-browsed.service \
+	bluetooth.service ModemManager.service \
+	systemd-timesyncd.service \
+	geoclue.service \
+	apt-daily.timer apt-daily-upgrade.timer \
+	packagekit.service fwupd-refresh.timer
+do
+	systemctl mask "${unit}" >/dev/null 2>&1 || true
+done

@@ -1,0 +1,16 @@
+#!/bin/bash
+# Launch Firefox ESR with a fresh, isolated profile in RAM that is destroyed on exit.
+set -eu
+
+BASE="${XDG_RUNTIME_DIR:-/tmp}"
+PROFILE="$(mktemp -d "${BASE}/i2p-browser.XXXXXXXX")"
+trap 'rm -rf "${PROFILE}"' EXIT INT TERM HUP
+
+cp /etc/i2p-browser/user.js "${PROFILE}/user.js"
+
+if ! (exec 3<>/dev/tcp/127.0.0.1/4444) 2>/dev/null; then
+	echo "i2p-browser: i2pd HTTP proxy on 127.0.0.1:4444 not reachable yet;" \
+	     "I2P can take a few minutes to bootstrap." >&2
+fi
+
+firefox-esr --no-remote --new-instance --profile "${PROFILE}" "$@"

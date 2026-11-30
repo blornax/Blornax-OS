@@ -1,0 +1,15 @@
+[Unit]
+Description=I2P Live: power off and wipe RAM if the boot medium is removed
+After=local-fs.target systemd-udevd.service
+Wants=memlockd.service
+# The ordering reference keeps the emergency unit loaded in memory from boot,
+# so systemd never needs to read its file from the (possibly removed) medium.
+Before=i2plive-emergency-shutdown.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/i2plive/medium-watch
+
+[Install]
+WantedBy=multi-user.target

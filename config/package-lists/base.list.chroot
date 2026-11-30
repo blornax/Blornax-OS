@@ -1,0 +1,41 @@
+# Shared by every desktop flavour.
+
+# Live system
+live-boot
+live-config
+live-config-systemd
+systemd-sysv
+user-setup
+sudo
+locales
+keyboard-configuration
+console-setup
+
+# Networking + I2P + kill switch
+i2pd
+nftables
+network-manager
+wpasupplicant
+iproute2
+ca-certificates
+
+# RAM wipe on shutdown / boot medium removal
+secure-delete
+memlockd
+
+# I2P readiness notification
+libnotify-bin
+
+# Browser (proxied through i2pd, isolated throwaway profile)
+firefox-esr
+
+# Privacy tools
+mat2
+keepassxc
+
+# Basics
+fastfetch
+procps
+less
+nano
+fonts-dejavu

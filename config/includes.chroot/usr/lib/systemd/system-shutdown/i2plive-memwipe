@@ -1,0 +1,21 @@
+#!/bin/sh
+# Run by systemd-shutdown (argument: poweroff|reboot|halt|kexec) after all
+# processes are killed and filesystems unmounted/remounted read-only: almost
+# all RAM is now free. Overwrite it with sdmem against cold-boot attacks.
+#
+# Uses the copy staged in /run by memwipe-stage so it keeps working when the
+# live medium has been unplugged. systemd-shutdown aborts hooks after 90s, so
+# on machines with a lot of RAM the pass can be cut short; init_on_free=1 has
+# already zeroed memory that was freed during shutdown.
+D=/run/i2plive/memwipe
+
+[ -x "${D}/sdmem" ] && [ -e "${D}/ld.so" ] || exit 0
+
+echo "i2plive: wiping memory before ${1:-shutdown}..." > /dev/console 2>/dev/null
+
+# Release clean page cache first so sdmem can claim (and overwrite) it.
+sync
+echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
+
+# -f: no /dev/urandom (fast)  -l -l: a single random pass (fast enough for shutdown)
+exec "${D}/ld.so" --library-path "${D}" "${D}/sdmem" -f -l -l

@@ -1,0 +1,10 @@
+#!/bin/sh
+# Log the whole build to build.log (overwritten each run) and keep lb build's
+# exit status: a plain "lb build | tee build.log" returns tee's status (0), so
+# a failed stage such as a hook went unnoticed until later checks tripped.
+set -e
+rm -f .lb-build-status
+{ rc=0; lb build noauto "${@}" 2>&1 || rc=$?; echo "${rc}" > .lb-build-status; } | tee build.log
+status="$(cat .lb-build-status 2>/dev/null || echo 1)"
+rm -f .lb-build-status
+exit "${status}"

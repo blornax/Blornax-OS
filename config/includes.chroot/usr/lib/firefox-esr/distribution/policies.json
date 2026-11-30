@@ -1,0 +1,93 @@
+{
+  "policies": {
+    "Proxy": {
+      "Mode": "manual",
+      "HTTPProxy": "127.0.0.1:4444",
+      "SSLProxy": "127.0.0.1:4444",
+      "UseHTTPProxyForAllProtocols": true,
+      "Passthrough": "",
+      "UseProxyForDNS": true,
+      "Locked": true
+    },
+    "DNSOverHTTPS": { "Enabled": false, "Fallback": false, "Locked": true },
+    "HttpsOnlyMode": "disallowed",
+    "CaptivePortal": false,
+    "NetworkPrediction": false,
+    "DisableEncryptedClientHello": true,
+
+    "DisableTelemetry": true,
+    "DisableFirefoxStudies": true,
+    "DisableRemoteImprovements": true,
+    "DisableRemoteSettingsAndAcceptSecurityConsequences": true,
+    "DisableSystemAddonUpdate": true,
+    "DisableAppUpdate": true,
+    "AppAutoUpdate": false,
+    "ExtensionUpdate": false,
+    "DisableFeedbackCommands": true,
+    "DisablePocket": true,
+    "DisableFirefoxAccounts": true,
+    "DisableFormHistory": true,
+    "TranslateEnabled": false,
+    "VisualSearchEnabled": false,
+    "SkipTermsOfUse": true,
+    "GenerativeAI": { "Enabled": false, "Locked": true },
+    "FirefoxSuggest": {
+      "WebSuggestions": false,
+      "SponsoredSuggestions": false,
+      "ImproveSuggest": false,
+      "OnlineEnabled": false,
+      "Locked": true
+    },
+    "FirefoxHome": {
+      "Search": false,
+      "Weather": false,
+      "TopSites": false,
+      "SponsoredTopSites": false,
+      "Highlights": false,
+      "Pocket": false,
+      "Stories": false,
+      "SponsoredPocket": false,
+      "SponsoredStories": false,
+      "Snippets": false,
+      "Locked": true
+    },
+    "UserMessaging": {
+      "WhatsNew": false,
+      "ExtensionRecommendations": false,
+      "FeatureRecommendations": false,
+      "UrlbarInterventions": false,
+      "SkipOnboarding": true,
+      "MoreFromMozilla": false,
+      "FirefoxLabs": false,
+      "Locked": true
+    },
+
+    "OfferToSaveLogins": false,
+    "PasswordManagerEnabled": false,
+    "SearchSuggestEnabled": false,
+    "DontCheckDefaultBrowser": true,
+    "NoDefaultBookmarks": true,
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
+    "Homepage": { "URL": "http://127.0.0.1:7070/", "Locked": false, "StartPage": "homepage" },
+    "SanitizeOnShutdown": true,
+    "EnableTrackingProtection": { "Value": true, "Cryptomining": true, "Fingerprinting": true, "Locked": true },
+
+    "Preferences": {
+      "network.dns.disabled": { "Value": true, "Status": "locked" },
+      "network.trr.mode": { "Value": 5, "Status": "locked" },
+      "network.dns.disablePrefetch": { "Value": true, "Status": "locked" },
+      "network.proxy.failover_direct": { "Value": false, "Status": "locked" },
+      "network.proxy.socks": { "Value": "", "Status": "locked" },
+      "network.http.http3.enable": { "Value": false, "Status": "locked" },
+      "dom.security.https_only_mode": { "Value": false, "Status": "locked" },
+      "dom.security.https_only_mode_pbm": { "Value": false, "Status": "locked" },
+      "dom.security.https_first": { "Value": false, "Status": "locked" },
+      "dom.security.https_first_pbm": { "Value": false, "Status": "locked" },
+      "dom.security.https_first_schemeless": { "Value": false, "Status": "locked" },
+      "browser.fixup.fallback-to-https": { "Value": false, "Status": "locked" },
+      "browser.fixup.domainsuffixwhitelist.i2p": { "Value": true, "Status": "locked" },
+      "keyword.enabled": { "Value": false, "Status": "locked" }
+    }
+  }
+}

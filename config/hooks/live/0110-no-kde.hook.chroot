@@ -1,0 +1,13 @@
+#!/bin/sh
+# Fail the build if any KDE/Plasma (or Qt desktop-shell) package slipped in.
+# Backstop for config/archives/no-kde.pref.chroot.
+set -e
+
+bad="$(dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' 2>/dev/null |
+	awk '$1 ~ /^.i/ {print $2}' |
+	grep -E '^(task-kde|kde-|plasma-|kwin|kf6-|libkf5|libkf6|libplasma|sddm|konsole|dolphin|akonadi|baloo|kdeconnect|polkit-kde-agent|ukui-|lxqt-policykit)' || true)"
+if [ -n "${bad}" ]; then
+	echo "0050-no-kde: KDE/Qt desktop packages installed:" >&2
+	echo "${bad}" | sed 's/^/  /' >&2
+	exit 1
+fi

@@ -1,0 +1,172 @@
+#!/bin/bash
+# Desktop notification when I2P is ready to browse, and when it is really lost.
+#
+# Polls the i2pd web console (loopback only) for the HTTP proxy's own
+# destination (/?page=local_destination&b32=...) and classifies each tunnel by
+# the state i2pd 2.56 prints:
+#   <span class="tunnel established"> established</span>
+#   <span class="tunnel expiring"> expiring</span>     still carries traffic
+#   <span class="tunnel failed"> test failed</span>    one test lost; i2pd keeps
+#                                                      using it and retests
+#   <span class="tunnel failed"> failed|declined</span>, "building"  unusable
+#
+# The old version only counted "established". Every tunnel rotation (old
+# tunnels go "expiring" before the new ones finish building) and every lost
+# tunnel test (common on a fresh, NATed router) dropped that count to 0, and
+# two such polls (20 s) raised "I2P connection lost". A console request that
+# timed out while i2pd was busy counted as a loss too.
+#
+# Now:
+#   ready     >=1 established inbound AND outbound tunnel, seen on
+#             READY_CONFIRM consecutive polls (so a single freshly built,
+#             untested pair does not announce "ready" too early)
+#   usable    >=1 established/expiring/test-failed tunnel in each direction:
+#             keeps an announced "ready" alive
+#   none      no usable tunnel in at least one direction, or i2pd not running
+#   unknown   console did not answer although i2pd runs: ignored entirely
+# "Lost" is announced only after LOST_AFTER seconds of continuous "none",
+# once per outage, and is replaced by "reconnected" when tunnels come back.
+#
+# Started per desktop session from /etc/xdg/autostart. Overridable via env:
+#   I2P_CONSOLE=127.0.0.1:7070  I2P_POLL=10  I2P_READY_CONFIRM=2  I2P_LOST_AFTER=120
+set -u
+
+CONSOLE="${I2P_CONSOLE:-127.0.0.1:7070}"
+CONSOLE_HOST="${CONSOLE%:*}"
+CONSOLE_PORT="${CONSOLE##*:}"
+POLL="${I2P_POLL:-10}"
+READY_CONFIRM="${I2P_READY_CONFIRM:-2}"
+LOST_AFTER="${I2P_LOST_AFTER:-120}"
+RUNDIR="${XDG_RUNTIME_DIR:-/tmp}"
+ID_FILE="${RUNDIR}/i2p-ready-notify.id"
+
+# One instance per user session.
+exec 9>"${RUNDIR}/i2p-ready-notify.lock"
+flock -n 9 || exit 0
+rm -f "${ID_FILE}"
+
+# GET a console page over plain bash /dev/tcp (no curl/wget dependency).
+# HTTP/1.0 so i2pd answers without chunked encoding and closes the socket.
+# i2pd can be slow to render while it is building many tunnels: allow 10 s.
+console_get() {
+	timeout 10 bash -c '
+		exec 3<>"/dev/tcp/$1/$2" || exit 1
+		printf "GET %s HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n" "$3" "$1" >&3
+		cat <&3
+	' _ "${CONSOLE_HOST}" "${CONSOLE_PORT}" "$1" 2>/dev/null
+}
+
+i2pd_running() { systemctl is-active --quiet i2pd.service 2>/dev/null; }
+
+# Counts tunnels of one direction. stdin: that section of the page.
+# Prints "<established> <usable>".
+count_tunnels() {
+	grep -oE '<span class="tunnel [a-z]+"> *[a-z ]+' |
+		awk '/tunnel established/ {e++; u++; next}
+		     /tunnel expiring/    {u++; next}
+		     /tunnel failed"> *test failed/ {u++; next}
+		     END {print e+0, u+0}'
+}
+
+# Prints: ready | usable | none | unknown
+i2p_state() {
+	local page b32 dest in_sec out_sec in_e in_u out_e out_u
+	if ! page="$(console_get '/?page=i2p_tunnels')" || [[ "${page}" != *"</html>"* ]]; then
+		i2pd_running && echo unknown || echo none
+		return
+	fi
+
+	# <a href="/?page=local_destination&b32=XXXX">HTTP Proxy</a>
+	b32="$(grep -oE 'b32=[a-z2-7]{52,}">HTTP Proxy<' <<<"${page}" | head -n1 | sed -E 's/^b32=([a-z2-7]+).*/\1/')"
+	[[ -n "${b32}" ]] || { echo none; return; }     # proxy destination not created yet
+
+	if ! dest="$(console_get "/?page=local_destination&b32=${b32}")" || [[ "${dest}" != *"</html>"* ]]; then
+		echo unknown; return
+	fi
+	[[ "${dest}" == *"Outbound tunnels:"* ]] || { echo unknown; return; }
+
+	# Inbound list ends where the outbound list starts; outbound ends at Tags.
+	in_sec="${dest#*Inbound tunnels:}"; in_sec="${in_sec%%Outbound tunnels:*}"
+	out_sec="${dest#*Outbound tunnels:}"; out_sec="${out_sec%%<b>Tags*}"
+	read -r in_e in_u <<<"$(count_tunnels <<<"${in_sec}")"
+	read -r out_e out_u <<<"$(count_tunnels <<<"${out_sec}")"
+
+	if (( in_e > 0 && out_e > 0 )); then echo ready
+	elif (( in_u > 0 && out_u > 0 )); then echo usable
+	else echo none
+	fi
+}
+
+# notify urgency summary body [with-browse-action]
+# Each call replaces the previous bubble (notify-send -r), so status changes
+# never stack up on screen.
+notify() {
+	local args=(--app-name=I2P --icon=network-transmit-receive --urgency="$1" --print-id)
+	local id
+	id="$(cat "${ID_FILE}" 2>/dev/null)"
+	[[ "${id}" =~ ^[0-9]+$ ]] && args+=(--replace-id="${id}")
+
+	if ! command -v notify-send >/dev/null; then
+		echo "i2p-ready-notify: $2 - $3" >&2
+		return
+	fi
+	if [[ "${4:-}" == browse ]]; then
+		# --action blocks until the bubble is clicked or closed: run it in the
+		# background so polling continues. Output: id, then the action name.
+		(
+			notify-send "${args[@]}" --action=browse="Open I2P Browser" "$2" "$3" 2>/dev/null | {
+				read -r nid && echo "${nid}" > "${ID_FILE}"
+				read -r action && [[ "${action}" == browse ]] && exec /usr/local/bin/i2p-browser
+			}
+		) &
+	else
+		id="$(notify-send "${args[@]}" --expire-time=15000 "$2" "$3" 2>/dev/null)" \
+			&& [[ "${id}" =~ ^[0-9]+$ ]] && echo "${id}" > "${ID_FILE}"
+	fi
+}
+
+announced=""        # "" (never ready yet) | ready | lost
+ready_streak=0
+none_since=0
+
+state="$(i2p_state)"
+if [[ "${state}" != ready ]]; then
+	notify low "Connecting to I2P" "Building tunnels. This usually takes 2-5 minutes after the network is up."
+fi
+
+while :; do
+	now="$(date +%s)"
+	case "${state}" in
+		ready)
+			none_since=0
+			(( ready_streak++ ))
+			if [[ "${announced}" != ready ]] && (( ready_streak >= READY_CONFIRM )); then
+				if [[ "${announced}" == lost ]]; then
+					notify normal "I2P reconnected" "Tunnels are working again." browse
+				else
+					notify normal "I2P is ready" "Tunnels are built. You can now browse .i2p sites." browse
+				fi
+				announced=ready
+			fi
+			;;
+		usable)
+			# Tunnels in rotation or awaiting a retest: fine if already up,
+			# not yet proof of readiness otherwise.
+			none_since=0
+			[[ "${announced}" == ready ]] || ready_streak=0
+			;;
+		none)
+			ready_streak=0
+			(( none_since == 0 )) && none_since="${now}"
+			if [[ "${announced}" == ready ]] && (( now - none_since >= LOST_AFTER )); then
+				notify normal "I2P connection lost" "No working tunnels for $((LOST_AFTER / 60)) minutes. Reconnecting, please wait."
+				announced=lost
+			fi
+			;;
+		unknown)
+			: # console busy or restarting: no evidence either way
+			;;
+	esac
+	sleep "${POLL}"
+	state="$(i2p_state)"
+done

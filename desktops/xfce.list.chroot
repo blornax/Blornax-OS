@@ -1,0 +1,18 @@
+# XFCE flavour (lightest)
+xorg
+xfce4
+xfce4-terminal
+# Desktop notifications for i2p-ready-notify (libnotify-bin is in base)
+xfce4-notifyd
+xfce4-pulseaudio-plugin
+thunar
+mousepad
+lightdm
+lightdm-gtk-greeter
+network-manager-gnome
+# GTK polkit agent. network-manager-gnome depends on "polkit-1-auth-agent";
+# without a named provider apt picks ukui-polkit (Qt5 + OpenCV + GDAL) or
+# polkit-kde-agent-1. See config/archives/no-kde.pref.chroot.
+mate-polkit
+pipewire-audio
+pavucontrol

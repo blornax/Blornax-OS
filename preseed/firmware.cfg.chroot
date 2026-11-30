@@ -1,0 +1,4 @@
+# Licence prompts of firmware packages in config/package-lists/firmware.list.chroot.
+# live-build only answered these itself in --firmware-chroot true mode.
+firmware-ipw2x00 firmware-ipw2x00/license/accepted boolean true
+firmware-ivtv firmware-ivtv/license/accepted boolean true

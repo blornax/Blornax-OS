@@ -1,0 +1,38 @@
+#!/bin/sh
+# ExecStartPre of i2pd.service. Runs as the i2pd user INSIDE i2pd's mount
+# namespace, so /etc/resolv.conf here is the private bind mount of
+# /run/i2plive/dns/resolv.conf, which is exactly what i2pd's resolver will see.
+#
+# i2pd tries to reseed right after it starts (10 attempts, then gives up). If
+# it starts before NetworkManager's dispatcher has written the upstream servers,
+# every attempt fails and the router has no peers. So wait (bounded, so an
+# offline boot is not held up) for a nameserver line. If the wait times out,
+# i2pd starts anyway and the dispatcher restarts it once DNS shows up. The
+# marker below tells the dispatcher whether that restart is needed.
+#
+# Always exits 0: missing DNS is handled by that restart, not by failing the unit.
+
+WAIT="${I2PLIVE_DNS_WAIT:-20}"
+MARKER=/run/i2pd/dns-ready     # RuntimeDirectory of i2pd.service, cleared on stop
+PROBE="${I2PLIVE_DNS_PROBE:-reseed.i2pgit.org}"
+
+rm -f "${MARKER}"
+i=0
+while [ "${i}" -lt "${WAIT}" ]; do
+	if grep -q '^nameserver[[:space:]]' /etc/resolv.conf 2>/dev/null; then
+		: > "${MARKER}"
+		# For the journal only: does a lookup actually work as this UID through
+		# the kill switch? (catches upstream problems such as QEMU's 10.0.2.3)
+		if timeout 8 getent ahosts "${PROBE}" >/dev/null 2>&1; then
+			echo "i2pd-wait-dns: resolver ready after ${i}s, ${PROBE} resolves"
+		else
+			echo "i2pd-wait-dns: nameserver configured after ${i}s, but ${PROBE} does NOT resolve; reseeding will fail (check upstream DNS: $(grep '^nameserver' /etc/resolv.conf | tr '\n' ' '))" >&2
+		fi
+		exit 0
+	fi
+	sleep 1
+	i=$((i + 1))
+done
+
+echo "i2pd-wait-dns: no upstream DNS after ${WAIT}s; starting i2pd anyway (it will be restarted when NetworkManager provides DNS)" >&2
+exit 0

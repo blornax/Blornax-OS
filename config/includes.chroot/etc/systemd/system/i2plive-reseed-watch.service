@@ -1,0 +1,12 @@
+[Unit]
+Description=I2P Live: restart i2pd if its startup reseed stalled
+# Runs once per i2pd start; stopped (and restarted) together with i2pd.
+BindsTo=i2pd.service
+After=i2pd.service
+
+[Service]
+Type=exec
+ExecStart=/usr/local/lib/i2plive/reseed-watch
+
+[Install]
+WantedBy=i2pd.service

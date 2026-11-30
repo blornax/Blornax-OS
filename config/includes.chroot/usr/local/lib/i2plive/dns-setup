@@ -1,0 +1,35 @@
+#!/bin/sh
+# Boot-time resolver split (runs before NetworkManager and i2pd).
+#  - /etc/resolv.conf: loopback blackhole for every process (rewritten here
+#    so nothing left over from the build or a package can point elsewhere).
+#  - /run/i2plive/dns/resolv.conf: no nameservers until NetworkManager's
+#    dispatcher fills in the DHCP servers; bind-mounted over /etc/resolv.conf
+#    for i2pd only (see i2pd.service.d/20-dns.conf).
+#
+# Idempotent: re-running it (e.g. systemctl restart i2plive-dns) never empties
+# or replaces the private file, because a running i2pd has that inode
+# bind-mounted, and a new inode or truncation would cut off its DNS.
+set -eu
+
+PRIV_DIR=/run/i2plive/dns
+PRIV="${PRIV_DIR}/resolv.conf"
+
+getent group i2pd >/dev/null || { echo "dns-setup: group i2pd does not exist" >&2; exit 1; }
+
+tmp="$(mktemp /etc/.resolv.conf.XXXXXX)"
+cat > "${tmp}" <<'CONF'
+# I2P Live OS: clearnet DNS is disabled. See /usr/local/lib/i2plive/dns-setup
+nameserver 127.0.0.1
+options attempts:1 timeout:1
+CONF
+chmod 0644 "${tmp}"
+mv -f "${tmp}" /etc/resolv.conf   # replaces a symlink too
+
+install -d -m 0750 -o root -g i2pd "${PRIV_DIR}"
+if [ ! -f "${PRIV}" ] || [ -L "${PRIV}" ]; then
+	rm -f "${PRIV}"
+	# Comment only, no nameserver line. i2pd-wait-dns waits for one to appear.
+	printf '%s\n' "# i2pd-only resolver: waiting for NetworkManager" > "${PRIV}"
+fi
+chown root:i2pd "${PRIV}"
+chmod 0640 "${PRIV}"

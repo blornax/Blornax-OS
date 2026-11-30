@@ -1,0 +1,44 @@
+#!/bin/sh
+# Arm the emergency shutdown: write a udev rule that fires when the device
+# holding the live medium disappears (USB stick pulled, disc ejected).
+#
+# The rule matches the exact kernel DEVPATH of this boot's medium, so other
+# removable devices coming and going are ignored. Rules in /run/udev/rules.d
+# live in RAM and are recreated every boot.
+set -eu
+
+RULES=/run/udev/rules.d/90-i2plive-medium.rules
+UNIT=i2plive-emergency-shutdown.service
+RUN="RUN+=\"/usr/bin/systemctl --no-block start ${UNIT}\""
+
+src="$(findmnt -n -o SOURCE --mountpoint /run/live/medium 2>/dev/null || true)"
+case "${src}" in
+	/dev/loop*)
+		# Booted with findiso=: the ISO file lives on another mounted device.
+		src="$(findmnt -n -o SOURCE --mountpoint /run/live/findiso 2>/dev/null || true)" ;;
+esac
+if [ -z "${src}" ] || [ ! -b "${src}" ]; then
+	echo "medium-watch: no live medium mounted (toram?); nothing to watch"
+	exit 0
+fi
+
+install -d -m 0755 "$(dirname "${RULES}")"
+{
+	echo "# Generated at boot by /usr/local/lib/i2plive/medium-watch for ${src}"
+	part_path="$(udevadm info -q path -n "${src}")"
+	echo "ACTION==\"remove\", SUBSYSTEM==\"block\", DEVPATH==\"${part_path}\", ${RUN}"
+
+	parent="$(lsblk -ndo PKNAME "${src}" 2>/dev/null || true)"
+	if [ -n "${parent}" ]; then
+		disk_path="$(udevadm info -q path -n "/dev/${parent}")"
+		echo "ACTION==\"remove\", SUBSYSTEM==\"block\", DEVPATH==\"${disk_path}\", ${RUN}"
+	fi
+
+	case "$(basename "${src}")" in
+		sr*)	# Optical drives don't vanish on eject; they report a media change.
+			echo "ACTION==\"change\", SUBSYSTEM==\"block\", DEVPATH==\"${part_path}\", ENV{ID_CDROM_MEDIA}!=\"1\", ${RUN}" ;;
+	esac
+} > "${RULES}"
+
+udevadm control --reload
+echo "medium-watch: armed for ${src}"

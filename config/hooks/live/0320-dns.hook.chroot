@@ -1,0 +1,35 @@
+#!/bin/sh
+# DNS leak hardening: blackhole resolver for apps, private resolver for i2pd.
+# Each check fails the build instead of shipping a leaky image.
+set -e
+
+chmod 0755 /usr/local/lib/i2plive/dns-setup /usr/local/lib/i2plive/i2pd-wait-dns \
+	/usr/local/lib/i2plive/killswitch-check /usr/local/lib/i2plive/i2pd-port /etc/NetworkManager/dispatcher.d/90-i2plive-dns
+chmod 0644 /etc/systemd/system/i2plive-dns.service /etc/systemd/system/i2pd.service.d/*.conf
+
+systemctl enable i2plive-dns.service
+systemctl enable NetworkManager-dispatcher.service
+
+# No local stub resolvers that could forward queries outside nftables' view.
+for unit in systemd-resolved.service dnsmasq.service; do
+	systemctl mask "${unit}" >/dev/null 2>&1 || true
+done
+
+# hosts lookups: local files then (blackholed) DNS only; drop mDNS/resolved.
+sed -i -E '/^hosts:/ s/[[:space:]]+(mdns[^[:space:]]*|resolve)([[:space:]]+\[[^]]*\])?//g' /etc/nsswitch.conf
+if grep -E '^hosts:' /etc/nsswitch.conf | grep -qE 'mdns|resolve'; then
+	echo "0320-dns: nsswitch.conf hosts line still has mdns/resolve" >&2; exit 1
+fi
+
+grep -qE '^dns=none' /etc/NetworkManager/conf.d/90-i2plive.conf \
+	|| { echo "0320-dns: NetworkManager would manage resolv.conf" >&2; exit 1; }
+grep -q '@dns_ports' /etc/nftables.conf \
+	|| { echo "0320-dns: DNS tripwire missing from nftables.conf" >&2; exit 1; }
+
+# The i2pd exemption must name the user. nft resolves it at load time; a
+# hardcoded number breaks as soon as package order shifts the system UIDs.
+if grep -E '^[[:space:]]*meta skuid [0-9]+' /etc/nftables.conf | grep -vqE 'meta skuid 0 '; then
+	echo "0320-dns: nftables.conf hardcodes a non-root UID; use meta skuid \"i2pd\"" >&2; exit 1
+fi
+grep -qE '^[[:space:]]*meta skuid "i2pd" accept' /etc/nftables.conf \
+	|| { echo "0320-dns: i2pd exemption missing from nftables.conf" >&2; exit 1; }

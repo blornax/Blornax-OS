@@ -1,0 +1,8 @@
+[Unit]
+Description=I2P Live: boot medium removed, emergency wipe and power off
+DefaultDependencies=no
+# Started only by the udev rule written by i2plive-medium-watch.service.
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/i2plive/emergency-shutdown
