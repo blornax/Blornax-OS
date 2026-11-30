@@ -1,0 +1,75 @@
+#!/bin/sh
+# Per-boot i2pd transport port, admitted inbound by the kill switch.
+#
+#   i2pd-port          ExecStartPre=+ of i2pd.service (root): pick the port
+#                      once per boot, then make sure the loaded ruleset admits it
+#   i2pd-port restore  ExecStartPost of nftables.service: put the port back
+#                      after the ruleset is (re)loaded; no-op before i2pd ran
+#
+# Why: a router whose peers cannot reach it builds tunnels very slowly. SSU2
+# peer tests, relay hole punches and packets from peers whose conntrack entry
+# expired all arrive as conntrack NEW and were dropped by the input chain, so
+# i2pd never learnt its NAT status, had no introducers, and most tunnel builds
+# and tests timed out ("Host is down" in the HTTP proxy). Packets to this port
+# are delivered only to i2pd's own socket, so admitting them lets nothing else
+# in and nothing out: the output chain (the actual kill switch) is unchanged.
+#
+# The port is random per boot (no stable cross-boot identifier) and stays the
+# same across i2pd restarts within a boot, because i2pd publishes it.
+set -eu
+
+STATE=/run/i2plive/i2pd-port
+SET="inet killswitch i2pd_ports"
+
+valid() { case "$1" in ''|*[!0-9]*) return 1 ;; esac; [ "$1" -ge 9111 ] && [ "$1" -le 30777 ]; }
+
+load() {
+	# Flush first: exactly one port, never a stale one from a previous value.
+	nft "flush set ${SET}; add element ${SET} { $1 }"
+}
+
+if [ "${1:-}" = restore ]; then
+	[ -r "${STATE}" ] || exit 0
+	port="$(cat "${STATE}")"
+	valid "${port}" || exit 0
+	load "${port}"
+	exit 0
+fi
+
+# Port requested by the VM host (scripts/run-qemu.sh): user-mode network
+# backends (passt, slirp) deliver unsolicited UDP only to ports forwarded on
+# the host, so the host picks the port, forwards it, and hands it over through
+# QEMU's fw_cfg. Only read on QEMU; anything invalid is ignored.
+FWCFG=/sys/firmware/qemu_fw_cfg/by_name/opt/org.i2plive/i2pd-port/raw
+host_port() {
+	[ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = QEMU ] || return 1
+	[ -d /sys/firmware/qemu_fw_cfg ] || modprobe -q qemu_fw_cfg 2>/dev/null || true
+	[ -r "${FWCFG}" ] || return 1
+	p="$(head -c 8 "${FWCFG}" | tr -dc 0-9)"
+	valid "${p}" || return 1
+	echo "${p}"
+}
+
+if [ -r "${STATE}" ] && valid "$(cat "${STATE}")"; then
+	port="$(cat "${STATE}")"
+else
+	# Host-forwarded port if there is one, else the same range i2pd itself
+	# draws from when no port is configured.
+	if port="$(host_port)"; then
+		echo "i2pd-port: using port ${port} requested by the VM host (fw_cfg)" >&2
+	else
+		port="$(shuf -i 9111-30777 -n 1)"
+	fi
+	mkdir -p "${STATE%/*}"
+	umask 022
+	printf '%s\n' "${port}" > "${STATE}.tmp"
+	mv -f "${STATE}.tmp" "${STATE}"
+fi
+
+# Missing set = ruleset without this feature: start i2pd anyway (outbound-only
+# behaviour, slower but still fail-closed) and say so.
+if ! load "${port}" 2>/dev/null; then
+	echo "i2pd-port: could not add ${port} to ${SET}; inbound to i2pd stays closed" >&2
+	exit 0
+fi
+echo "i2pd-port: i2pd uses port ${port} (UDP inbound admitted)" >&2

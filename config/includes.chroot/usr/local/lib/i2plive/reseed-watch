@@ -1,0 +1,40 @@
+#!/bin/sh
+# Restart i2pd when its startup reseed stalled.
+#
+# i2pd 2.56 reseeds only once, in NetDb::Start, and its HTTPS reseed client
+# uses blocking connect/read calls without timeouts (libi2pd/Reseed.cpp). A
+# reseed server that accepts the connection and then goes quiet leaves i2pd
+# with an empty netDb for the whole session: every tunnel build fails with
+# "no peers available" and every site is "Host is down". Seen in QEMU on
+# 2026-11-29: 0 routers after 20 minutes, stuck on reseed.diva.exchange; a
+# restart reseeded 79 routers within a minute.
+#
+# Started with i2pd (WantedBy=i2pd.service, BindsTo=i2pd.service), so it runs
+# once per i2pd start and is stopped by the restart it triggers.
+NETDB=/var/lib/i2pd/netDb
+MIN_ROUTERS=20      # a finished reseed gives 70+; a few may come from the seed RI
+MAX_ATTEMPTS=5      # per boot; then leave it alone (log and give up)
+STATE=/run/i2plive/reseed-watch.attempts
+
+attempts="$(cat "${STATE}" 2>/dev/null || echo 0)"
+# Allow a slow but working reseed to finish; wait longer after each retry.
+sleep $((180 + 60 * attempts))
+
+routers="$(find "${NETDB}" -name 'routerInfo-*.dat' 2>/dev/null | wc -l)"
+if [ "${routers}" -ge "${MIN_ROUTERS}" ]; then
+	rm -f "${STATE}"
+	exit 0
+fi
+
+# Offline: restarting cannot help. The NetworkManager dispatcher restarts i2pd
+# when DNS appears (90-i2plive-dns).
+ip -4 route show default 2>/dev/null | grep -q . || exit 0
+
+if [ "${attempts}" -ge "${MAX_ATTEMPTS}" ]; then
+	logger -t i2plive-reseed-watch "i2pd still knows only ${routers} routers after ${attempts} restarts; giving up"
+	exit 0
+fi
+mkdir -p "$(dirname "${STATE}")"
+echo $((attempts + 1)) > "${STATE}"
+logger -t i2plive-reseed-watch "i2pd knows only ${routers} routers; restarting it to retry the reseed ($((attempts + 1))/${MAX_ATTEMPTS})"
+systemctl --no-block restart i2pd.service

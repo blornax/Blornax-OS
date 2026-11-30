@@ -1,0 +1,64 @@
+#!/bin/sh
+# BlornaxOS branding: OS name, login banner, default wallpaper.
+# Artwork lives in /usr/share/blornaxos (see branding/ in the repo).
+set -e
+
+# --- os-release: name shown by fastfetch, GNOME "About", hostnamectl -------
+# Edit in place so fields added by base-files/live-build (VERSION_ID,
+# VERSION_CODENAME, IMAGE_ID, BUILD_ID...) are kept. ID_LIKE keeps tools that
+# look for Debian working.
+# live-build's bootstrap stage does not symlink /etc/os-release: it copies
+# /usr/lib/os-release there as a separate, dpkg-diverted file and appends
+# IMAGE_ID/BUILD_ID. fastfetch and most tools read /etc/os-release, so both
+# copies must be edited.
+for OSR in /usr/lib/os-release /etc/os-release; do
+	[ -f "${OSR}" ] || continue
+	VER="$(. "${OSR}"; echo "${VERSION_ID}")"
+	CODENAME="$(. "${OSR}"; echo "${VERSION_CODENAME}")"
+	sed -i \
+		-e "s|^PRETTY_NAME=.*|PRETTY_NAME=\"BlornaxOS (Debian ${VER} ${CODENAME})\"|" \
+		-e 's|^NAME=.*|NAME="BlornaxOS"|' \
+		-e 's|^ID=.*|ID=blornaxos\nID_LIKE=debian|' \
+		-e '/^ID_LIKE=/d' \
+		-e '/^HOME_URL=/d' -e '/^SUPPORT_URL=/d' -e '/^BUG_REPORT_URL=/d' \
+		"${OSR}"
+	grep -q '^NAME="BlornaxOS"$' "${OSR}"
+done
+# /etc/os-release must be the branded one (it is what the running system reads).
+grep -q '^NAME="BlornaxOS"$' /etc/os-release
+
+printf 'BlornaxOS \\n \\l\n\n' > /etc/issue
+printf 'BlornaxOS\n' > /etc/issue.net
+
+# --- wallpaper ---------------------------------------------------------------
+# PNG only: the image has no librsvg pixbuf loader, so SVG wallpapers fail.
+WP=/usr/share/blornaxos/wallpaper.png
+test -f "${WP}"
+
+# XFCE: xfdesktop's built-in default is xfce-x.svg; its per-monitor xfconf keys
+# depend on the output name, so replace the default file instead. gdk-pixbuf
+# picks the loader from the file's contents, not its extension.
+XFCE_DEFAULT=/usr/share/backgrounds/xfce/xfce-x.svg
+if [ -e "${XFCE_DEFAULT}" ]; then
+	dpkg-divert --quiet --local --rename --add "${XFCE_DEFAULT}"
+	ln -sf "${WP}" "${XFCE_DEFAULT}"
+fi
+
+# GNOME: schema override. Only where glib-compile-schemas exists: GNOME pulls
+# in libglib2.0-bin, the XFCE image does not have it (and does not need it).
+SCHEMAS=/usr/share/glib-2.0/schemas
+if [ -d "${SCHEMAS}" ] && command -v glib-compile-schemas >/dev/null 2>&1; then
+	cat > "${SCHEMAS}/90-blornaxos.gschema.override" <<-GS
+	[org.gnome.desktop.background]
+	picture-uri='file://${WP}'
+	picture-uri-dark='file://${WP}'
+	picture-options='scaled'
+	primary-color='#000000'
+
+	[org.gnome.desktop.screensaver]
+	picture-uri='file://${WP}'
+	picture-options='scaled'
+	primary-color='#000000'
+	GS
+	glib-compile-schemas "${SCHEMAS}"
+fi

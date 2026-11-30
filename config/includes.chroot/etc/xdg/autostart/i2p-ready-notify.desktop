@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=I2P Readiness Notifier
+Comment=Notify when I2P tunnels are built and ready to browse
+Exec=/usr/local/bin/i2p-ready-notify
+Icon=network-transmit-receive
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Phase=Applications

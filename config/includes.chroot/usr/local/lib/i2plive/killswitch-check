@@ -1,0 +1,43 @@
+#!/bin/sh
+# ExecStartPre=+ of i2pd.service (runs as root, outside i2pd's sandbox).
+#
+# Fail-closed check that the *loaded* kill switch exempts the *current* i2pd
+# UID, ahead of the DNS tripwire. /etc/nftables.conf names the user
+# ("meta skuid "i2pd""); nft resolves that to a number once, at load time, and
+# the kernel only ever sees the number. If the ruleset was loaded from a file
+# with a stale numeric UID, or the i2pd account was (re)created after the load,
+# i2pd's reseed DNS lands in the dns_leak drop. Here we detect that, reload the
+# ruleset once (re-resolving the name now), and refuse to start i2pd if it
+# still does not match.
+set -eu
+
+RULES=/etc/nftables.conf
+
+uid="$(id -u i2pd 2>/dev/null)" || { echo "killswitch-check: user i2pd does not exist" >&2; exit 1; }
+
+# Prints "ok" when the output chain has "meta skuid <uid> accept" and that rule
+# comes before the first @dns_ports rule. nft prints UIDs numerically by
+# default; also accept a name in case a future nft prints names.
+check() {
+	nft list chain inet killswitch output 2>/dev/null | awk -v uid="${uid}" '
+		/meta skuid ("?i2pd"?|[0-9]+) accept/ && !dns {
+			v = $0; sub(/.*meta skuid /, "", v); sub(/ accept.*/, "", v); gsub(/"/, "", v)
+			if (v == uid || v == "i2pd") ok = 1
+		}
+		/@dns_ports/ { dns = 1 }
+		END { print (ok ? "ok" : "bad") }'
+}
+
+[ "$(check)" = ok ] && exit 0
+
+echo "killswitch-check: loaded ruleset does not exempt i2pd (uid ${uid}) before the DNS tripwire; reloading ${RULES}" >&2
+# The file starts with "flush ruleset", and nft applies the whole file as one
+# transaction, so there is never a moment with no kill switch.
+nft -f "${RULES}"
+
+if [ "$(check)" = ok ]; then
+	echo "killswitch-check: ok after reload (uid ${uid})" >&2
+	exit 0
+fi
+echo "killswitch-check: still no 'meta skuid ${uid} accept' rule; refusing to start i2pd" >&2
+exit 1

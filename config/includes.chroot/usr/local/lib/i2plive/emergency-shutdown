@@ -1,0 +1,20 @@
+#!/bin/sh
+# Boot medium is gone: wipe what we can and power off immediately.
+#
+# Everything used here is pinned in RAM by memlockd (see
+# /etc/memlockd.d/i2plive.cfg), since the squashfs can no longer be read.
+# --force skips the orderly stop of services (which could hang on the
+# missing medium) but systemd-shutdown still kills all processes, unmounts,
+# runs the sdmem hook in /usr/lib/systemd/system-shutdown/ and powers off.
+
+echo "i2plive: boot medium removed - emergency wipe and power off" > /dev/kmsg 2>/dev/null
+
+# Stop anything that could still be writing session data.
+systemctl kill --signal=SIGKILL i2pd.service display-manager.service 2>/dev/null
+for pid in $(ps -eo uid=,pid= | mawk '$1 >= 1000 && $1 < 60000 { print $2 }'); do
+	kill -KILL "${pid}" 2>/dev/null
+done
+
+/usr/local/lib/i2plive/wipe-ram-data --force
+
+exec systemctl --force poweroff

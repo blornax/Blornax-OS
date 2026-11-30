@@ -1,0 +1,7 @@
+# Never install KDE/Plasma (or the Qt desktop stacks apt reaches for when a
+# virtual package like polkit-1-auth-agent has no named provider).
+# Pin-Priority -1 makes apt fail loudly instead of quietly pulling them in.
+# Qt *libraries* are still allowed: keepassxc needs libqt5*.
+Package: /^(task-kde|kde-|plasma-|kwin|kf6-|libkf5|libkf6|libplasma|sddm|konsole|dolphin|akonadi|baloo|kdeconnect|polkit-kde-agent|ukui-|lxqt-policykit|breeze)/
+Pin: version *
+Pin-Priority: -1

@@ -1,0 +1,21 @@
+[Unit]
+Description=I2P Live: stage memory wiper, erase session data from RAM at shutdown
+Documentation=file:///usr/local/lib/i2plive/wipe-ram-data
+# Started before the session/network stack, so it is stopped *after* it:
+# by the time ExecStop runs, user sessions, the display manager, i2pd and
+# NetworkManager are gone and their data can be deleted.
+Before=systemd-user-sessions.service display-manager.service i2pd.service NetworkManager.service
+After=local-fs.target
+# Never let an admin "systemctl stop" this and erase a running session.
+RefuseManualStop=yes
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# "-": a staging failure must not stop ExecStop from running at shutdown.
+ExecStart=-/usr/local/lib/i2plive/memwipe-stage
+ExecStop=/usr/local/lib/i2plive/wipe-ram-data
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

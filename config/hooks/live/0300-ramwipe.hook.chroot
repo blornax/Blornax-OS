@@ -1,0 +1,20 @@
+#!/bin/sh
+# RAM wipe on shutdown and on boot-medium removal (cold-boot protection).
+set -e
+
+chmod 0755 \
+	/usr/local/lib/i2plive/memwipe-stage \
+	/usr/local/lib/i2plive/wipe-ram-data \
+	/usr/local/lib/i2plive/medium-watch \
+	/usr/local/lib/i2plive/emergency-shutdown \
+	/usr/lib/systemd/system-shutdown/i2plive-memwipe
+chmod 0644 /etc/memlockd.d/i2plive.cfg
+
+# Fail the build if a dependency of the wipe path is missing.
+for bin in /usr/bin/sdmem /usr/sbin/memlockd /usr/bin/ldd /usr/bin/mawk /usr/bin/findmnt /usr/bin/lsblk; do
+	[ -x "${bin}" ] || { echo "0300-ramwipe: missing ${bin}" >&2; exit 1; }
+done
+
+systemctl enable memlockd.service
+systemctl enable i2plive-memwipe.service
+systemctl enable i2plive-medium-watch.service

@@ -1,0 +1,42 @@
+#!/bin/sh
+# Invoked by `lb config`. Desktop is selected via $DESKTOP (xfce|gnome).
+set -e
+
+DESKTOP="${DESKTOP:-xfce}"
+case "${DESKTOP}" in
+	xfce|gnome) ;;
+	*) echo "auto/config: unsupported DESKTOP='${DESKTOP}'" >&2; exit 1 ;;
+esac
+
+# live-build installs every *.list.chroot in config/package-lists/, so only the
+# selected desktop's list is staged there (desktops/ is outside lb's view).
+rm -f config/package-lists/desktop.list.chroot
+cp "desktops/${DESKTOP}.list.chroot" config/package-lists/desktop.list.chroot
+
+DE_UPPER="$(echo "${DESKTOP}" | tr '[:lower:]' '[:upper:]')"
+
+# Kernel cmdline: no swap, no IPv6, free-time memory poisoning (amnesia),
+# plus common hardening flags. Generic hostname/username avoid fingerprinting.
+BOOTAPPEND="boot=live components quiet splash noswap \
+hostname=localhost username=amnesia \
+ipv6.disable=1 init_on_free=1 init_on_alloc=1 page_alloc.shuffle=1 \
+slab_nomerge randomize_kstack_offset=on vsyscall=none"
+
+lb config noauto \
+	--mode debian \
+	--distribution trixie \
+	--architectures amd64 \
+	--archive-areas "main contrib non-free-firmware" \
+	--binary-images iso-hybrid \
+	--debian-installer none \
+	--apt-recommends false \
+	--apt-indices false \
+	--firmware-chroot false \
+	--security true \
+	--updates true \
+	--memtest none \
+	--iso-application "I2P Live OS (${DESKTOP})" \
+	--iso-publisher "i2p-live-os" \
+	--iso-volume "I2PLIVE_${DE_UPPER}" \
+	--bootappend-live "${BOOTAPPEND}" \
+	"${@}"

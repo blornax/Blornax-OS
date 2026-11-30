@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlornaxOS: a trace-free live OS locked to I2P</title>
+<link rel="icon" href="assets/ghost.svg" type="image/svg+xml">
+<meta name="description" content="A Debian-based live operating system that boots from USB, forces all traffic through the I2P anonymity network and wipes memory at shutdown.">
+<style>
+  :root {
+    --bg: #0d1117; --bg2: #131a23; --card: #18212c; --line: #263241;
+    --text: #e6edf3; --muted: #9aa7b4; --accent: #b67cf0; --accent2: #43c59e; --warn: #f0a04b; --bad: #ef6b6b;
+    --radius: 14px; --max: 1080px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+  a { color: var(--accent); }
+  code, pre { font-family: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", monospace; }
+  code { background: #0a0f15; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: .9em; }
+  pre { background: #0a0f15; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font-size: .88em; line-height: 1.5; margin: 10px 0 0; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 22px; }
+
+  nav { position: sticky; top: 0; z-index: 10; background: rgba(13,17,23,.88); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 58px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--text); text-decoration: none; }
+  .logo img { width: 25px; height: 28px; display: block; }
+  nav ul { display: flex; gap: 22px; list-style: none; margin: 0; padding: 0; }
+  nav ul a { color: var(--muted); text-decoration: none; font-size: .93em; }
+  nav ul a:hover { color: var(--text); }
+  nav .wrap > ul { margin-left: auto; margin-right: 22px; }
+  .lang { color: var(--text); text-decoration: none; font-size: .85em; font-weight: 600; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; }
+  .lang:hover { border-color: var(--accent); }
+  @media (max-width: 760px) { nav ul { display: none; } }
+
+  header.hero { padding: 84px 0 64px; background: radial-gradient(900px 400px at 75% -10%, rgba(182,124,240,.18), transparent 70%), radial-gradient(700px 360px at 0% 10%, rgba(67,197,158,.12), transparent 70%); border-bottom: 1px solid var(--line); }
+  .badge { display: inline-block; font-size: .8em; letter-spacing: .04em; color: var(--accent2); border: 1px solid rgba(67,197,158,.4); border-radius: 999px; padding: 3px 12px; margin-bottom: 18px; }
+  h1 { font-size: clamp(2rem, 4.6vw, 3.2rem); line-height: 1.15; margin: 0 0 18px; letter-spacing: -.01em; }
+  h1 span { background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: 1.15em; color: var(--muted); max-width: 720px; margin: 0 0 30px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn { display: inline-block; padding: 12px 22px; border-radius: 10px; font-weight: 600; text-decoration: none; border: 1px solid var(--line); color: var(--text); background: var(--card); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #140a1f; }
+  .btn:hover { filter: brightness(1.1); }
+  .facts { display: flex; flex-wrap: wrap; gap: 26px; margin-top: 40px; color: var(--muted); font-size: .92em; }
+  .facts b { color: var(--text); display: block; font-size: 1.25em; }
+
+  section { padding: 72px 0; border-bottom: 1px solid var(--line); }
+  section.alt { background: var(--bg2); }
+  h2 { font-size: 1.9rem; margin: 0 0 10px; }
+  .sub { color: var(--muted); margin: 0 0 34px; max-width: 760px; }
+  h3 { margin: 0 0 6px; font-size: 1.08rem; }
+
+  .grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+  .card p { margin: 0; color: var(--muted); font-size: .95em; }
+  .icon { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 14px; background: rgba(182,124,240,.14); color: var(--accent); }
+  .icon.g { background: rgba(67,197,158,.14); color: var(--accent2); }
+  .icon svg { width: 22px; height: 22px; }
+
+  .two { display: grid; gap: 34px; grid-template-columns: 1.05fr 1fr; align-items: start; }
+  @media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+  .diagram { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .diagram svg { width: 100%; height: auto; display: block; }
+  ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; }
+  ol.steps li { counter-increment: s; position: relative; padding: 0 0 18px 46px; color: var(--muted); }
+  ol.steps li b { color: var(--text); }
+  ol.steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--card); border: 1px solid var(--line); color: var(--accent); font-weight: 700; font-size: .9em; }
+
+  .result { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
+  .result img { width: 100%; border-radius: 8px; border: 1px solid var(--line); display: block; margin: 14px 0 10px; }
+  .cap { font-size: .86em; color: var(--muted); }
+  .bars { margin: 18px 0 8px; }
+  .bar { margin-bottom: 14px; }
+  .bar .lbl { display: flex; justify-content: space-between; font-size: .92em; margin-bottom: 6px; }
+  .bar .lbl span:last-child { color: var(--muted); }
+  .track { height: 14px; background: #0a0f15; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .fill { height: 100%; border-radius: 999px; }
+  table { width: 100%; border-collapse: collapse; font-size: .92em; margin-top: 12px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .note { border-left: 3px solid var(--warn); background: rgba(240,160,75,.07); padding: 14px 18px; border-radius: 0 10px 10px 0; color: var(--muted); margin-top: 22px; }
+  .note b { color: var(--text); }
+  ul.lim { margin: 0; padding-left: 20px; color: var(--muted); }
+  ul.lim li { margin-bottom: 8px; }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin-bottom: 10px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { color: var(--muted); margin: 10px 0 0; }
+  .downloads { display: grid; gap: 16px; }
+  .dl { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+  .dl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .dl p { margin: 0 0 16px; color: var(--muted); font-size: .95em; }
+  .coin { display: grid; grid-template-columns: 164px 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 560px) { .coin { grid-template-columns: 1fr; } }
+  .qr { border-radius: 10px; display: block; }
+  .addr { display: block; word-break: break-all; user-select: all; font-size: .85em; padding: 10px 12px; margin: 0 0 12px; background: #0a0f15; border: 1px solid var(--line); border-radius: 8px; }
+  .copy { padding: 8px 16px; font-size: .9em; cursor: pointer; font-family: inherit; }
+  .hash { display: block; word-break: break-all; font-size: .82em; padding: 8px 10px; margin-top: 6px; }
+  footer { padding: 34px 0 48px; color: var(--muted); font-size: .9em; }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+</style>
+
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="logo" href="#">
+      <img src="assets/ghost.svg" alt="" width="25" height="28">
+      BlornaxOS
+    </a>
+    <ul>
+      <li><a href="#why">Why?</a></li>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#results">Test results</a></li>
+      <li><a href="#usage">Download</a></li>
+      <li><a href="#support">Support</a></li>
+      <li><a href="#faq">FAQ</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="badge">Live OS · I2P · Cyber Security</div>
+    <h1>A live OS that boots from USB, <span>leaves no trace</span> and locks all traffic to I2P</h1>
+    <p class="lead">BlornaxOS is a Debian-based live system that runs without installation. No application on the computer can reach the internet with your real IP address; every connection goes through the I2P anonymous network. When you shut down, nothing is left behind.</p>
+    <div class="btns">
+      <a class="btn primary" href="#usage">Download</a>
+      <a class="btn" href="#results">See the test results</a>
+    </div>
+    <div class="facts">
+      <div><b>Debian 13</b>base system</div>
+      <div><b>i2pd</b>I2P router</div>
+      <div><b>RAM only</b>no persistent storage</div>
+      <div><b>XFCE · GNOME</b>desktop options</div>
+    </div>
+  </div>
+</header>
+
+<section id="why">
+  <div class="wrap">
+    <h2>Why is a system like this needed?</h2>
+    <p class="sub">Installing anonymity software on an ordinary computer is often not enough. A single wrong setting can undo all of it.</p>
+    <div class="grid">
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></div>
+        <h3>Apps can bypass the proxy</h3>
+        <p>A program that ignores proxy settings, an update service or a browser background request can connect directly and expose your IP address.</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+        <h3>DNS queries leak</h3>
+        <p>A DNS lookup for a site name can travel outside the anonymity network and show your internet provider which site you visit.</p>
+      </div>
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg></div>
+        <h3>The disk remembers everything</h3>
+        <p>A normal installation keeps history, cache and session data on disk, where anyone with later access to the computer can read them.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how" class="alt">
+  <div class="wrap">
+    <h2>How it works</h2>
+    <p class="sub">Protection does not rely on applications behaving correctly; it is enforced by a firewall in the operating system kernel.</p>
+    <div class="two">
+      <div class="diagram">
+        <svg viewBox="0 0 520 360" role="img" aria-label="Applications can only connect to the local proxy; only i2pd may reach the internet, and direct connections are blocked by the kill switch.">
+          <defs>
+            <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#43c59e"/></marker>
+            <marker id="ahr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#ef6b6b"/></marker>
+          </defs>
+          <rect x="10" y="10" width="330" height="340" rx="14" fill="#0f151d" stroke="#263241"/>
+          <text x="24" y="34" fill="#9aa7b4" font-size="13">Live system (RAM only)</text>
+          <rect x="30" y="56" width="130" height="48" rx="9" fill="#18212c" stroke="#263241"/>
+          <text x="95" y="85" fill="#e6edf3" font-size="14" text-anchor="middle">Firefox ESR</text>
+          <rect x="30" y="120" width="130" height="48" rx="9" fill="#18212c" stroke="#263241"/>
+          <text x="95" y="149" fill="#e6edf3" font-size="14" text-anchor="middle">Other apps</text>
+          <rect x="190" y="88" width="130" height="48" rx="9" fill="#18212c" stroke="#b67cf0"/>
+          <text x="255" y="109" fill="#e6edf3" font-size="13" text-anchor="middle">Local proxy</text>
+          <text x="255" y="126" fill="#9aa7b4" font-size="11.5" text-anchor="middle">127.0.0.1:4444</text>
+          <rect x="190" y="196" width="130" height="48" rx="9" fill="#18212c" stroke="#43c59e"/>
+          <text x="255" y="225" fill="#e6edf3" font-size="14" text-anchor="middle">i2pd</text>
+          <path d="M160 80 L186 104" stroke="#43c59e" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+          <path d="M160 144 L186 120" stroke="#43c59e" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+          <path d="M255 136 L255 192" stroke="#43c59e" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+          <rect x="30" y="276" width="290" height="54" rx="9" fill="rgba(239,107,107,.08)" stroke="#ef6b6b" stroke-dasharray="5 4"/>
+          <text x="175" y="299" fill="#ef6b6b" font-size="13.5" text-anchor="middle" font-weight="600">nftables kill switch</text>
+          <text x="175" y="317" fill="#9aa7b4" font-size="11.5" text-anchor="middle">default: drop everything · only i2pd passes</text>
+          <path d="M95 168 L95 270" stroke="#ef6b6b" stroke-width="2" fill="none" stroke-dasharray="4 4" marker-end="url(#ahr)"/>
+          <text x="103" y="226" fill="#ef6b6b" font-size="12">direct</text>
+          <text x="103" y="241" fill="#ef6b6b" font-size="12">connection ✕</text>
+          <path d="M320 220 L380 220" stroke="#43c59e" stroke-width="2" fill="none" marker-end="url(#ah)"/>
+          <circle cx="440" cy="220" r="62" fill="rgba(182,124,240,.10)" stroke="#b67cf0"/>
+          <text x="440" y="215" fill="#e6edf3" font-size="15" text-anchor="middle" font-weight="600">I2P network</text>
+          <text x="440" y="234" fill="#9aa7b4" font-size="11.5" text-anchor="middle">encrypted tunnels</text>
+          <text x="440" y="70" fill="#9aa7b4" font-size="12" text-anchor="middle">Regular internet</text>
+          <text x="440" y="88" fill="#ef6b6b" font-size="12" text-anchor="middle">unreachable (no outproxy)</text>
+        </svg>
+      </div>
+      <ol class="steps">
+        <li><b>The computer boots from USB.</b> The system runs entirely in RAM, with no swap and no persistent storage.</li>
+        <li><b>The firewall loads before the network.</b> If the ruleset fails to load, the network never comes up.</li>
+        <li><b>i2pd connects to I2P.</b> It is the only process allowed onto the network. When tunnels are ready, an "I2P is ready" notification appears.</li>
+        <li><b>The browser can only reach the local proxy.</b> .i2p sites open inside I2P; no DNS query ever leaves the machine.</li>
+        <li><b>Memory is wiped at shutdown.</b> If the USB stick is pulled out, the system wipes its data and powers off.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <h2>Features</h2>
+    <p class="sub">Each measure was added to close a known leak.</p>
+    <div class="grid">
+      <div class="card"><div class="icon g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 6v6c0 5 3.4 8.4 8 9 4.6-.6 8-4 8-9V6l-8-3Z"/></svg></div><h3>Kill switch</h3><p>nftables drops all inbound and outbound traffic by default. Only i2pd may reach the network.</p></div>
+      <div class="card"><div class="icon g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m5 5 14 14"/></svg></div><h3>No DNS leaks</h3><p>The system resolver points at an address where nothing listens; DNS packets from any other process are dropped and counted.</p></div>
+      <div class="card"><div class="icon g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 10h8M8 14h5"/></svg></div><h3>RAM only</h3><p>Nothing is written to disk. The kernel zeroes freed memory, and memory is wiped with sdmem at shutdown.</p></div>
+      <div class="card"><div class="icon g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 2v6M15 2v6M7 8h10v4a5 5 0 0 1-10 0V8ZM12 17v5"/></svg></div><h3>Wipe on USB removal</h3><p>Pulling out the boot stick wipes session data and forces the computer off.</p></div>
+      <div class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><h3>Locked browser</h3><p>Firefox ESR's proxy, DNS, telemetry and HTTPS settings cannot be changed by the user; every session uses a throwaway profile.</p></div>
+      <div class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h4l3-8 4 16 3-8h2"/></svg></div><h3>Fewer fingerprints</h3><p>IPv6 off, random MAC addresses, no hostname sent; mDNS, LLMNR and Bluetooth disabled.</p></div>
+      <div class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg></div><h3>Ready notification</h3><p>A desktop notification appears when tunnels are up, and when the connection is lost for a while.</p></div>
+      <div class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div><h3>Two desktops</h3><p>One configuration builds separate ISOs for XFCE and GNOME. KeePassXC and mat2 are included.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="results" class="alt">
+  <div class="wrap">
+    <h2>Test results</h2>
+    <p class="sub">The system was tested in a QEMU virtual machine and on a real home network. Below are measured results.</p>
+    <div class="two">
+      <div class="result">
+        <h3>The kill switch blocks the open internet</h3>
+        <p class="cap">Pings to 1.1.1.1 from the user session were stopped at the firewall: "Packet filtered", "Operation not permitted", 100% packet loss.</p>
+        <img src="assets/ping.png" alt="Output of ping 1.1.1.1: Packet filtered, Operation not permitted, 100 percent packet loss" loading="lazy">
+      </div>
+      <div class="result">
+        <h3>Behind CGNAT, TCP only works better</h3>
+        <p class="cap">On a home line where the ISP uses carrier-grade NAT (CGNAT), two routers ran side by side. The same 15 known .i2p sites were tried at 5, 10 and 15 minutes.</p>
+        <div class="bars">
+          <div class="bar"><div class="lbl"><span>SSU2 (UDP) enabled</span><span>4 / 45 · 9%</span></div><div class="track"><div class="fill" style="width:8.9%;background:var(--bad)"></div></div></div>
+          <div class="bar"><div class="lbl"><span>NTCP2 (TCP) only</span><span>16 / 45 · 36%</span></div><div class="track"><div class="fill" style="width:35.6%;background:var(--accent2)"></div></div></div>
+        </div>
+        <table>
+          <tr><th>Time</th><th class="num">UDP enabled</th><th class="num">TCP only</th></tr>
+          <tr><td>5 min</td><td class="num">2 / 15</td><td class="num">6 / 15</td></tr>
+          <tr><td>10 min</td><td class="num">1 / 15</td><td class="num">2 / 15</td></tr>
+          <tr><td>15 min</td><td class="num">1 / 15</td><td class="num">8 / 15</td></tr>
+        </table>
+        <p class="cap" style="margin-top:12px">Based on this result the system now uses TCP only. With the new build, .i2p sites also open in the virtual machine.</p>
+      </div>
+    </div>
+    <div class="note"><b>Why the difference?</b> A CGNAT forgets UDP mappings quickly and uses a different port for each destination. I2P's UDP sessions die silently and replies to site lookups never come back ("Host is down"). TCP connections stay mapped for as long as they are open.</div>
+  </div>
+</section>
+
+<section id="usage">
+  <div class="wrap">
+    <h2>Download</h2>
+    <p class="sub">Pick a desktop, download the ISO, write it to a USB stick and boot the computer from it.</p>
+    <div class="two">
+      <ol class="steps">
+        <li><b>Download an ISO and verify it.</b> Compare the SHA-256 checksum of the file with the one published next to it.</li>
+        <li><b>Write it to a USB stick.</b> Use a tool such as balenaEtcher, or <code>dd</code> on Linux. Everything on the stick is erased.</li>
+        <li><b>Boot from the USB stick.</b> Pick the stick in the boot menu. The desktop logs in automatically.</li>
+        <li><b>Wait for "I2P is ready".</b> This usually takes 2–5 minutes. Give the first sites a few more minutes.</li>
+        <li><b>Open the I2P Browser.</b> Type addresses with <code>http://</code>, for example <code>http://stats.i2p</code>.</li>
+      </ol>
+      <div class="downloads">
+        <div class="dl">
+          <div class="dl-head"><h3>GNOME</h3><span class="cap">1.5 GB · 64-bit</span></div>
+          <p>Full, modern desktop. Recommended for most computers.</p>
+          <div class="btns">
+            <a class="btn primary" href="https://github.com/blornax/Blornax-OS/releases/latest/download/blornaxos-gnome-amd64.iso">Download ISO</a>
+            <a class="btn" href="https://github.com/blornax/Blornax-OS/releases/latest/download/blornaxos-gnome-amd64.iso.sha256">SHA-256</a>
+          </div>
+        </div>
+        <div class="dl">
+          <div class="dl-head"><h3>XFCE</h3><span class="cap">1.1 GB · 64-bit</span></div>
+          <p>Lighter desktop for older or low-memory computers.</p>
+          <div class="btns">
+            <a class="btn primary" href="https://github.com/blornax/Blornax-OS/releases/latest/download/blornaxos-xfce-amd64.iso">Download ISO</a>
+            <a class="btn" href="https://github.com/blornax/Blornax-OS/releases/latest/download/blornaxos-xfce-amd64.iso.sha256">SHA-256</a>
+          </div>
+        </div>
+        <p class="cap">Needs a 64-bit PC, a USB stick of 4 GB or more, and 4 GB of RAM.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>Limitations</h2>
+    <p class="sub">No system protects against every threat. Known limits:</p>
+    <ul class="lim">
+      <li>Regular internet sites are unreachable; the system only connects to .i2p sites.</li>
+      <li>Because the system starts from scratch on every boot, the first sites can take a few minutes to open.</li>
+      <li>Many I2P sites are run by volunteers and are not always online.</li>
+      <li>Your ISP can see that you use I2P, but not which sites you visit.</li>
+      <li>It does not protect against hardware-level spyware already planted on the computer.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="support">
+  <div class="wrap">
+    <h2>Support the project</h2>
+    <p class="sub">BlornaxOS is free and open source, and it stays that way. If it is useful to you, a donation helps keep it going.</p>
+    <div class="downloads">
+      <div class="dl coin">
+        <img class="qr" src="assets/qr-xmr.svg" alt="QR code for the Monero donation address" width="164" height="164">
+        <div>
+          <div class="dl-head"><h3>Monero</h3><span class="cap">XMR · private</span></div>
+          <p>Recommended if you want your donation to stay private: Monero hides the sender, the receiver and the amount.</p>
+          <code class="addr">42ZTFYsEASdV4ekKHwr4j5JCRneGpwQS6FA1mThm7v32DPmhi3xaTwAfaX3xxdBHCG9rgcJaFFtyhjj5jP7FPFk75fsJcQE</code>
+          <button class="btn copy" type="button" data-addr="42ZTFYsEASdV4ekKHwr4j5JCRneGpwQS6FA1mThm7v32DPmhi3xaTwAfaX3xxdBHCG9rgcJaFFtyhjj5jP7FPFk75fsJcQE">Copy address</button>
+        </div>
+      </div>
+      <div class="dl coin">
+        <img class="qr" src="assets/qr-btc.svg" alt="QR code for the Bitcoin donation address" width="164" height="164">
+        <div>
+          <div class="dl-head"><h3>Bitcoin</h3><span class="cap">BTC</span></div>
+          <p>Bitcoin is not anonymous. Every transaction is public and can be traced back to you; use Monero if that matters.</p>
+          <code class="addr">bc1q3jce90lcnz97jwen6tmtmp9memfp88qsqsqwpa</code>
+          <button class="btn copy" type="button" data-addr="bc1q3jce90lcnz97jwen6tmtmp9memfp88qsqsqwpa">Copy address</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq" class="alt">
+  <div class="wrap">
+    <h2>Frequently asked questions</h2>
+    <details><summary>How is it different from Tor?</summary><p>Tor is mostly used for anonymous access to the regular internet. I2P is a peer-to-peer network designed for services inside the network itself (.i2p sites), where every participant is also a router. Most similar live systems are built on Tor; this project is built on I2P.</p></details>
+    <details><summary>Does it install anything on my computer?</summary><p>No. The system loads from the USB stick into RAM and does not touch the computer's disk. Remove the stick and reboot, and your usual system starts.</p></details>
+    <details><summary>I get "Host is down". What should I do?</summary><p>Wait for the "I2P is ready" notification, then a few more minutes. Reload the page after 10–20 seconds. If the error persists, the site may be offline right now; try another one.</p></details>
+    <details><summary>Does a wrong clock matter?</summary><p>I2P expects a correct clock. i2pd corrects its own time, but a correct computer clock still makes the first connection easier.</p></details>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>BlornaxOS · a live OS locked to I2P</span>
+    <span>Debian · i2pd · nftables · live-build</span>
+  </div>
+</footer>
+
+<script>
+  // Copy buttons in "Support the project". Without JS the address is still
+  // selectable with one click (user-select: all).
+  for (const b of document.querySelectorAll("button.copy")) {
+    b.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(b.dataset.addr); b.textContent = "Copied"; }
+      catch (e) { b.textContent = "Select the address above"; }
+      setTimeout(() => { b.textContent = "Copy address"; }, 2000);
+    });
+  }
+</script>
+</body>
+</html>

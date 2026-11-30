@@ -1,0 +1,22 @@
+#!/bin/sh
+# Boot menu branding. Runs inside binary/ after live-build wrote the
+# GRUB/isolinux configs; the splash itself comes from branding/splash.svg
+# (copied to config/bootloaders/splash.svg by build.sh).
+set -e
+
+for f in boot/grub/grub.cfg isolinux/live.cfg; do
+	[ -f "${f}" ] && sed -i 's/Live system/BlornaxOS/g' "${f}"
+done
+
+# The splash already shows the name; drop GRUB's "Live Boot Menu with GRUB".
+THEME=boot/grub/live-theme/theme.txt
+[ -f "${THEME}" ] && sed -i 's|^title-text:.*|title-text: ""|' "${THEME}"
+
+# isolinux: monochrome highlight instead of the default blue.
+[ -f isolinux/menu.cfg ] && sed -i 's/^menu title .*/menu title BlornaxOS/' isolinux/menu.cfg
+[ -f isolinux/stdmenu.cfg ] && sed -i \
+	-e 's/#76a1d0ff/#ffe0e0e0/g' \
+	-e 's/^menu color sel\t\t\* #ffffffff/menu color sel\t\t* #ff000000/' \
+	-e 's/^menu color hotsel\t1;7;37;40 #ffffffff/menu color hotsel\t1;7;37;40 #ff000000/' \
+	isolinux/stdmenu.cfg
+exit 0

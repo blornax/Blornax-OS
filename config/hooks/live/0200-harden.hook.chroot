@@ -1,0 +1,88 @@
+#!/bin/sh
+# Filesystem permissions and misc hardening that includes can't express.
+set -e
+# sudo passes the host's LANG/LC_* through to the hook. In tr_TR.UTF-8, bracket
+# ranges such as [a-z] do not behave like ASCII (Turkish i/ı collation), so the
+# regexes below are only reliable in the C locale.
+export LC_ALL=C
+
+chmod 0755 /usr/local/bin/i2p-browser
+chmod 0644 /etc/nftables.conf /etc/i2pd/i2pd.conf /etc/i2pd/tunnels.conf
+chown -R root:root /etc/i2pd /etc/i2p-browser
+chmod 0644 /etc/firefox-esr/i2plive.js /etc/i2p-browser/user.js \
+	/usr/share/firefox-esr/distribution/policies.json \
+	/etc/systemd/system/nftables.service.d/20-conntrack-udp.conf
+if command -v python3 >/dev/null; then
+	python3 -c 'import json,sys; json.load(open(sys.argv[1]))' \
+		/usr/share/firefox-esr/distribution/policies.json \
+		|| { echo "0200-harden: policies.json is not valid JSON" >&2; exit 1; }
+fi
+
+# Pure-I2P router invariants: client-only, no transit, no outproxy.
+for want in 'notransit = true' 'published = false' 'outproxy =' 'outproxy.enabled = false'; do
+	grep -qxF "${want}" /etc/i2pd/i2pd.conf \
+		|| { echo "0200-harden: i2pd.conf lacks '${want}'" >&2; exit 1; }
+done
+if grep -qE '^[[:space:]]*published[[:space:]]*=[[:space:]]*true' /etc/i2pd/i2pd.conf; then
+	echo "0200-harden: i2pd.conf publishes a transport address" >&2; exit 1
+fi
+
+# i2pd's config must be readable by the i2pd service user
+chgrp i2pd /etc/i2pd/i2pd.conf /etc/i2pd/tunnels.conf 2>/dev/null || true
+
+# Address book subscriptions must be b32 URLs. A name only resolves if it is
+# already in the address book, so a name-based subscription can fail forever.
+# Only lines inside [addressbook] count: a key under another section is a
+# different option (or an unknown one that stops i2pd from starting).
+subs="$(awk '/^[[:space:]]*\[/ { sec = $0; gsub(/[[:space:]]/, "", sec); next }
+	sec == "[addressbook]" && /^[[:space:]]*subscriptions[[:space:]]*=/ { sub(/^[^=]*=[[:space:]]*/, ""); print }' /etc/i2pd/i2pd.conf)"
+[ -n "${subs}" ] || { echo "0200-harden: i2pd.conf has no subscriptions in [addressbook]" >&2; exit 1; }
+if grep -E '^[[:space:]]*(defaulturl|subscriptions)[[:space:]]*=' /etc/i2pd/i2pd.conf | [ "$(wc -l)" -ne 2 ]; then
+	echo "0200-harden: i2pd.conf must set defaulturl and subscriptions exactly once (in [addressbook])" >&2; exit 1
+fi
+
+# Debian ships /var/lib/i2pd/subscriptions.txt -> /etc/i2pd/subscriptions.txt
+# (name-based URLs). If that file exists, i2pd uses it and IGNORES the
+# subscriptions= line above, so remove both.
+rm -f /var/lib/i2pd/subscriptions.txt /etc/i2pd/subscriptions.txt
+[ ! -e /var/lib/i2pd/subscriptions.txt ] && [ ! -L /var/lib/i2pd/subscriptions.txt ] \
+	|| { echo "0200-harden: /var/lib/i2pd/subscriptions.txt still present" >&2; exit 1; }
+if echo "${subs}" | tr ',' '\n' | grep -vqE '^http://[a-z2-7]{52}\.b32\.i2p/'; then
+	echo "0200-harden: i2pd.conf subscriptions must all be http://<52 chars>.b32.i2p/... URLs" >&2; exit 1
+fi
+
+# Address book seed. i2pd imports it on first start (every live boot).
+# live-build copies includes.chroot with `rsync --chown=0:0`, which also makes
+# the existing /var/lib/i2pd root-owned. Give the datadir back to i2pd, or
+# it cannot write netDb, the address book or its PID file.
+SEED=/var/lib/i2pd/hosts.txt
+SEED_MIN=50
+getent passwd i2pd >/dev/null || { echo "0200-harden: user i2pd does not exist" >&2; exit 1; }
+chown i2pd:i2pd /var/lib/i2pd
+{ [ -f "${SEED}" ] && [ ! -L "${SEED}" ]; } \
+	|| { echo "0200-harden: ${SEED} missing (or a symlink)" >&2; exit 1; }
+chown i2pd:i2pd "${SEED}"
+chmod 0644 "${SEED}"
+for p in /var/lib/i2pd "${SEED}"; do
+	[ "$(stat -c %U:%G "${p}")" = i2pd:i2pd ] \
+		|| { echo "0200-harden: ${p} is not owned by i2pd:i2pd" >&2; exit 1; }
+done
+# Every non-comment line: <name>.i2p=<base64 destination> (I2P alphabet, at
+# least 387 bytes = 516 chars). No b32 names (i2pd skips them), no duplicates.
+SEED_RE='^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+i2p=[A-Za-z0-9~-]{516,}={0,2}$'
+bad="$(grep -vE '^(#.*)?$' "${SEED}" | grep -vE "${SEED_RE}" | cut -c1-60 || true)"
+[ -z "${bad}" ] || { echo "0200-harden: malformed lines in ${SEED}:" >&2; echo "${bad}" | sed 's/^/  /' >&2; exit 1; }
+if grep -qE '^[^#]*\.b32\.i2p=' "${SEED}"; then
+	echo "0200-harden: ${SEED} contains b32 names" >&2; exit 1
+fi
+dups="$(grep -E "${SEED_RE}" "${SEED}" | cut -d= -f1 | sort | uniq -d)"
+[ -z "${dups}" ] || { echo "0200-harden: duplicate names in ${SEED}: ${dups}" >&2; exit 1; }
+n="$(grep -cE "${SEED_RE}" "${SEED}" || true)"
+[ "${n}" -ge "${SEED_MIN}" ] || { echo "0200-harden: ${SEED} has only ${n} entries (< ${SEED_MIN})" >&2; exit 1; }
+echo "0200-harden: address book seed ok (${n} entries)"
+
+# Validate the kill switch at build time so a broken ruleset fails the build
+nft -c -f /etc/nftables.conf
+
+# Make the I2P Browser the default web browser
+update-alternatives --set x-www-browser /usr/bin/firefox-esr 2>/dev/null || true
