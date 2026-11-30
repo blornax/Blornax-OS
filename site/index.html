@@ -97,6 +97,8 @@
   .qr { border-radius: 10px; display: block; }
   .addr { display: block; word-break: break-all; user-select: all; font-size: .85em; padding: 10px 12px; margin: 0 0 12px; background: #0a0f15; border: 1px solid var(--line); border-radius: 8px; }
   .copy { padding: 8px 16px; font-size: .9em; cursor: pointer; font-family: inherit; }
+  .notice { max-width: 760px; margin: 0 0 28px; padding: 12px 16px; border: 1px solid rgba(240,160,75,.45); background: rgba(240,160,75,.08); border-radius: 10px; color: var(--text); font-size: .95em; }
+  .notice b { color: var(--warn); }
   .hash { display: block; word-break: break-all; font-size: .82em; padding: 8px 10px; margin-top: 6px; }
   footer { padding: 34px 0 48px; color: var(--muted); font-size: .9em; }
   footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
@@ -128,6 +130,7 @@
     <div class="badge">Live OS · I2P · Cyber Security</div>
     <h1>A live OS that boots from USB, <span>leaves no trace</span> and locks all traffic to I2P</h1>
     <p class="lead">BlornaxOS is a Debian-based live system that runs without installation. No application on the computer can reach the internet with your real IP address; every connection goes through the I2P anonymous network. When you shut down, nothing is left behind.</p>
+    <p class="notice"><b>Early project.</b> BlornaxOS is young and has not been independently audited. Do not rely on it alone if your safety depends on staying anonymous.</p>
     <div class="btns">
       <a class="btn primary" href="#usage">Download</a>
       <a class="btn" href="#results">See the test results</a>

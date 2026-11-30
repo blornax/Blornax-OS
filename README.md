@@ -7,6 +7,9 @@ through [I2P](https://geti2p.net) (`i2pd`) instead of Tor. Built with
 - Website: <https://blornax.github.io/Blornax-OS/>
 - Download: [latest release](https://github.com/blornax/Blornax-OS/releases/latest)
 
+> **Early project.** BlornaxOS is young and has not been independently
+> audited. Do not rely on it alone if your safety depends on staying anonymous.
+
 ## Build
 
 Requires a Debian host with `live-build` installed. `lb build` needs root.
