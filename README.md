@@ -121,6 +121,37 @@ regenerated files.
 
 Router console: <http://127.0.0.1:7070>. I2P needs a few minutes to bootstrap.
 
+## Network capture test
+
+On 2026-12-06 the GNOME image (build 20261130) was booted in QEMU (user-mode
+NAT) and every packet on its network card was recorded from the first boot
+packet on, with QEMU's `filter-dump`: 16 minutes, 6,840 packets. Inside the
+session, direct connections were attempted on purpose.
+
+| Attempt inside the guest | Result in the guest | Packets on the wire |
+|---|---|---|
+| `ping 1.1.1.1`, `ping -6` | 100% loss / address family not supported | none |
+| TCP to 1.1.1.1:80, 93.184.215.14:443, host 10.0.2.2:22 | blocked | none |
+| UDP to 8.8.8.8:53, 224.0.0.251:5353 (mDNS), 1.1.1.1:123 | Operation not permitted | none; `dns_leak` counter 0 → 2 |
+| `getent hosts example.com` | not resolved | no DNS query |
+| Browser: `http://example.com` | "Outproxy failure" | none |
+| Browser: `http://stats.i2p` | page loads | encrypted I2P traffic only |
+
+Everything that left the guest was DHCP or i2pd: DNS only for reseed and NTP
+pool host names, HTTPS only to reseed servers, NTP, and NTCP2 to 213 I2P
+peers. There was no plain HTTP, no IPv6, no mDNS/LLMNR/NetBIOS/SSDP and no
+other UDP; the MAC address was randomised and DHCP sent no host name.
+
+Repeat it:
+
+```sh
+scripts/run-qemu.sh --desktop gnome -- -object filter-dump,id=cap,netdev=n0,file=$HOME/blornaxos.pcap
+scripts/pcap-leak-check.sh ~/blornaxos.pcap     # needs tshark
+```
+
+Not covered by this test: the RAM wipe at shutdown, wipe on USB removal, and
+networks other than QEMU's NAT.
+
 ## Support
 
 BlornaxOS is free and stays free. Donations help keep it going:
