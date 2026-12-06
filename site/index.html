@@ -262,6 +262,19 @@
       </div>
     </div>
     <div class="note"><b>Why the difference?</b> A CGNAT forgets UDP mappings quickly and uses a different port for each destination. I2P's UDP sessions die silently and replies to site lookups never come back ("Host is down"). TCP connections stay mapped for as long as they are open.</div>
+    <div class="result" style="margin-top:34px">
+      <h3>Packet capture: nothing leaves except I2P</h3>
+      <p class="cap">The GNOME image was booted in QEMU and every packet on its network card was recorded for 16 minutes (6,840 packets) while direct connections were attempted from inside the session.</p>
+      <table>
+        <tr><th>Attempt inside the system</th><th>Result</th><th class="num">Packets that left</th></tr>
+        <tr><td><code>ping 1.1.1.1</code> and IPv6 ping</td><td>blocked</td><td class="num">0</td></tr>
+        <tr><td>Direct TCP to 1.1.1.1, 93.184.215.14 and the host machine</td><td>blocked</td><td class="num">0</td></tr>
+        <tr><td>DNS to 8.8.8.8, mDNS, NTP to 1.1.1.1</td><td>blocked</td><td class="num">0</td></tr>
+        <tr><td>Browser to <code>http://example.com</code></td><td>"Outproxy failure"</td><td class="num">0</td></tr>
+        <tr><td>Browser to <code>http://stats.i2p</code></td><td>page loads</td><td class="num">I2P only</td></tr>
+      </table>
+      <p class="cap" style="margin-top:12px">Everything that left the machine was DHCP or the I2P router: DNS only for reseed and time-server names, HTTPS only to reseed servers, time sync, and encrypted connections to 213 I2P peers. No plain HTTP, no IPv6, no mDNS/LLMNR; the MAC address was random and DHCP sent no host name.</p>
+    </div>
   </div>
 </section>
 
