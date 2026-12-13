@@ -19,12 +19,20 @@ wpasupplicant
 iproute2
 ca-certificates
 
+# Mandatory access control: loads Debian's AppArmor profiles, among them
+# usr.bin.i2pd, so the one process allowed on the network is confined to its
+# own files. Without this package the profiles are installed but never loaded.
+apparmor
+
 # RAM wipe on shutdown / boot medium removal
 secure-delete
 memlockd
 
 # I2P readiness notification
 libnotify-bin
+# Security level dialog of the I2P Browser launcher (GNOME pulls it in
+# anyway; XFCE does not)
+zenity
 
 # Browser (proxied through i2pd, isolated throwaway profile)
 firefox-esr

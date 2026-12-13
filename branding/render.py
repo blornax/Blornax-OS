@@ -6,6 +6,8 @@ Writes:
   branding/wallpaper.svg   1920x1080, render to PNG with branding/render-png.sh
   branding/splash.svg      640x480 boot menu background (live-build renders it)
   site/assets/ghost.svg    site logo and favicon
+  branding/avatar.svg      account picture (GNOME lock/login screen)
+  branding/gdm-logo.svg    logo under the GDM login box
 
 The 3D look is "ANSI Shadow": every filled cell casts a shadow one cell
 down-right, drawn with double box-drawing lines.
@@ -133,6 +135,24 @@ def main():
     site = os.path.join(ROOT, "site/assets/ghost.svg")
     if os.path.isdir(os.path.dirname(site)):
         open(site, "w").write("\n".join(svg))
+
+    # Account picture (GNOME lock/login screen, shown in a circle): the ghost
+    # centred on a black square.
+    S = 256; cw, ch = 4, 8
+    gw, gh = size(ghost, cw, ch)
+    svg = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">' % (S, S, S, S),
+           '<rect width="%d" height="%d" fill="#000"/>' % (S, S),
+           svg_art(ghost, (S - gw) / 2, (S - gh) / 2 + 4, cw, ch), "</svg>\n"]
+    open(os.path.join(HERE, "avatar.svg"), "w").write("\n".join(svg))
+
+    # GDM logo under the login box: small ghost left of the name, transparent.
+    gcw, gch = 2.6, 5.2; ncw, nch = 4, 8
+    gw, gh = size(ghost, gcw, gch); nw, nh = size(name, ncw, nch)
+    W = int(gw + 20 + nw) + 2; H = int(gh) + 2
+    svg = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d">' % (W, H, W, H),
+           svg_art(ghost, 0, 0, gcw, gch),
+           svg_art(name, gw + 20, (gh - nh) / 2, ncw, nch), "</svg>\n"]
+    open(os.path.join(HERE, "gdm-logo.svg"), "w").write("\n".join(svg))
 
 if __name__ == "__main__":
     main()

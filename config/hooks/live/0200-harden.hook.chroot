@@ -86,3 +86,15 @@ nft -c -f /etc/nftables.conf
 
 # Make the I2P Browser the default web browser
 update-alternatives --set x-www-browser /usr/bin/firefox-esr 2>/dev/null || true
+
+# AppArmor: i2pd is the only process allowed on the network, so it must run
+# confined. Debian's i2pd package ships the profile; the apparmor package loads
+# it at boot. Fail the build if either is missing or the profile is disabled.
+command -v apparmor_parser >/dev/null \
+	|| { echo "0200-harden: apparmor is not installed" >&2; exit 1; }
+[ -f /etc/apparmor.d/usr.bin.i2pd ] \
+	|| { echo "0200-harden: AppArmor profile for i2pd is missing" >&2; exit 1; }
+[ ! -e /etc/apparmor.d/disable/usr.bin.i2pd ] \
+	|| { echo "0200-harden: AppArmor profile for i2pd is disabled" >&2; exit 1; }
+apparmor_parser -Q -K /etc/apparmor.d/usr.bin.i2pd \
+	|| { echo "0200-harden: AppArmor profile for i2pd does not parse" >&2; exit 1; }

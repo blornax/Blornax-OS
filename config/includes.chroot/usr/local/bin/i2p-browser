@@ -1,12 +1,72 @@
 #!/bin/bash
 # Launch Firefox ESR with a fresh, isolated profile in RAM that is destroyed on exit.
+#
+# Usage: i2p-browser [--level standard|safer|safest] [URL...]
+#   standard  JavaScript on
+#   safer     JavaScript on, but no JIT, WebAssembly, MathML, SVG fonts;
+#             media does not autoplay
+#   safest    JavaScript off, no web fonts, no SVG
+# Without --level (or $I2P_BROWSER_LEVEL) a dialog asks for the level at
+# every start. Every user on the same
+# level looks the same; the level itself can be told apart by a site.
 set -eu
+
+LEVEL="${I2P_BROWSER_LEVEL:-}"
+if [ "${1:-}" = "--level" ]; then
+	LEVEL="${2:-}"
+	shift 2 || shift $#
+fi
+# No level given: ask every time in a desktop session, so the choice is
+# made consciously. Cancel means do not start. Without a display or zenity
+# (e.g. from a script), fall back to standard.
+if [ -z "${LEVEL}" ]; then
+	if { [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; } && command -v zenity >/dev/null; then
+		LEVEL="$(zenity --list --radiolist --title="I2P Browser" \
+			--text="Choose a security level for this browser session.\nEvery user on the same level looks the same to sites." \
+			--column="" --column="Level" --column="What it does" \
+			TRUE  standard "All site features work" \
+			FALSE safer    "No JIT, WebAssembly or MathML; media does not autoplay" \
+			FALSE safest   "JavaScript off; no web fonts or SVG. Many sites still work" \
+			--width=620 --height=300 2>/dev/null)" || exit 0
+		[ -n "${LEVEL}" ] || exit 0
+	else
+		LEVEL=standard
+	fi
+fi
+case "${LEVEL}" in
+	standard|safer|safest) ;;
+	*) echo "i2p-browser: unknown level '${LEVEL}' (standard, safer, safest)" >&2; exit 2 ;;
+esac
 
 BASE="${XDG_RUNTIME_DIR:-/tmp}"
 PROFILE="$(mktemp -d "${BASE}/i2p-browser.XXXXXXXX")"
 trap 'rm -rf "${PROFILE}"' EXIT INT TERM HUP
 
 cp /etc/i2p-browser/user.js "${PROFILE}/user.js"
+
+if [ "${LEVEL}" != standard ]; then
+	cat >>"${PROFILE}/user.js" <<-'EOF'
+	// Security level: safer
+	user_pref("javascript.options.ion", false);
+	user_pref("javascript.options.baselinejit", false);
+	user_pref("javascript.options.native_regexp", false);
+	user_pref("javascript.options.wasm", false);
+	user_pref("javascript.options.asmjs", false);
+	user_pref("mathml.disabled", true);
+	user_pref("gfx.font_rendering.opentype_svg.enabled", false);
+	user_pref("gfx.font_rendering.graphite.enabled", false);
+	user_pref("media.autoplay.default", 5);
+	user_pref("media.autoplay.blocking_policy", 2);
+	EOF
+fi
+if [ "${LEVEL}" = safest ]; then
+	cat >>"${PROFILE}/user.js" <<-'EOF'
+	// Security level: safest
+	user_pref("javascript.enabled", false);
+	user_pref("gfx.downloadable_fonts.enabled", false);
+	user_pref("svg.disabled", true);
+	EOF
+fi
 
 if ! (exec 3<>/dev/tcp/127.0.0.1/4444) 2>/dev/null; then
 	echo "i2p-browser: i2pd HTTP proxy on 127.0.0.1:4444 not reachable yet;" \

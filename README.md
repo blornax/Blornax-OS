@@ -53,7 +53,8 @@ config/includes.chroot/          files copied into the image:
                                  HTTPS upgrades, no telemetry/remote settings
   usr/lib/firefox-esr/distribution/policies.json  locked proxy + policies
   etc/systemd/system/nftables.service.d/  conntrack UDP timeouts for SSU2, i2pd port restore
-  usr/local/bin/i2p-browser      throwaway-profile launcher
+  usr/local/bin/i2p-browser      throwaway-profile launcher, security levels
+  usr/share/blornaxos/fingerprint.html  local fingerprint self-test page
   usr/local/bin/i2p-ready-notify desktop notification when tunnels are up/lost
   usr/local/lib/i2plive/         RAM wipe, boot-medium watch, DNS setup,
                                  reseed-watch (restart i2pd if its reseed stalled)
@@ -67,13 +68,14 @@ menu). The logo is a 3D "ANSI Shadow" ghost, black and white.
 
 ```
 branding/ghost.bits      the ghost as a # bitmap (edit this)
-branding/render.py       ghost.bits -> fastfetch logo, wallpaper.svg, splash.svg
-branding/render-png.sh   runs render.py, rasterises the wallpaper to PNG
+branding/render.py       ghost.bits -> fastfetch logo, wallpaper, splash, avatar, GDM logo
+branding/render-png.sh   runs render.py, rasterises wallpaper/avatar/GDM logo to PNG
 branding/splash.svg      boot menu background (build.sh copies it into
                          config/bootloaders/ of the build tree)
 config/includes.chroot/usr/share/blornaxos/   fastfetch logo + wallpaper.png
 config/includes.chroot/etc/xdg/fastfetch/     system-wide fastfetch config
-config/hooks/live/0400-branding.hook.chroot   os-release, issue, wallpaper
+config/hooks/live/0400-branding.hook.chroot   os-release, issue, wallpaper,
+                         account picture, GDM logo; GNOME screen lock off
 config/hooks/live/0900-branding.hook.binary   GRUB/isolinux labels and colours
 ```
 
@@ -93,6 +95,9 @@ regenerated files.
   may reach the network; all apps must use `127.0.0.1:4444` (HTTP) or
   `127.0.0.1:4447` (SOCKS). There is no outproxy, so clearnet is unreachable.
   i2pd and NetworkManager `Require` nftables, so a broken ruleset means no network.
+  i2pd itself runs under Debian's AppArmor profile (`usr.bin.i2pd`): it may
+  read its config and write only its own data, so a bug in the one process
+  allowed on the network cannot reach the user's files.
 - **Amnesia:** RAM-only live system, no persistence, `noswap`,
   `init_on_free=1`, core dumps disabled, browser profile deleted on exit.
 - **RAM wipe:** at shutdown `i2plive-memwipe.service` deletes RAM-resident
@@ -112,6 +117,18 @@ regenerated files.
   i2pd answers with 500, which Firefox shows as its own error page), and
   telemetry, Remote Settings, captive-portal and region/geo lookups are
   disabled so Firefox sends nothing that would hit i2pd as "Outproxy failure".
+- **Browser fingerprint:** the aim is that every BlornaxOS browser looks the
+  same. `privacy.resistFingerprinting` is locked on (UTC, fixed user agent and
+  core count), with letterboxing (window size rounded to 200x100 steps),
+  en-US language and formats whatever the system locale, a fixed font set,
+  and WebRTC, WebGL, WebGPU, sensors, gamepad and speech APIs off. Links
+  open in tabs. Three security levels; a dialog asks for one at every start
+  (or right-click the launcher, or `i2p-browser --level ...`): **standard**; **safer** (no JIT,
+  WebAssembly or MathML, no autoplay); **safest** (JavaScript off). A site
+  can tell the levels apart, so most people should stay on one.
+  `file:///usr/share/blornaxos/fingerprint.html` is a local self-test: the
+  same "stable hash" on two machines means those properties do not tell
+  them apart.
 - **Readiness:** a notification says when the HTTP proxy has established
   inbound + outbound tunnels (confirmed on two polls), and "connection lost"
   only after 2 minutes with no usable tunnel (expiring and once-failed-test
@@ -141,6 +158,19 @@ Everything that left the guest was DHCP or i2pd: DNS only for reseed and NTP
 pool host names, HTTPS only to reseed servers, NTP, and NTCP2 to 213 I2P
 peers. There was no plain HTTP, no IPv6, no mDNS/LLMNR/NetBIOS/SSDP and no
 other UDP; the MAC address was randomised and DHCP sent no host name.
+
+On 2026-12-13 the test was repeated twice on a home line behind CGNAT
+(QEMU with `passt`), checked with `scripts/pcap-leak-check.sh`:
+
+| Image | Length | Packets | Leak checks | Guest MAC |
+|---|---|---|---|---|
+| GNOME, before the browser/AppArmor changes | 41 min | 32,287 | all 0 | `4e:be:f1:22:fc:75` |
+| GNOME, with fingerprinting defences and AppArmor | 21 min | 18,285 | all 0 | `de:95:7a:a4:34:f8` |
+
+In the second session `http://example.com` gave "Outproxy failure" with no DNS
+query or HTTP for it on the wire, and `journalctl -b | grep DENIED` printed
+nothing (AppArmor did not block i2pd). The MAC address was different on each
+boot.
 
 Repeat it:
 

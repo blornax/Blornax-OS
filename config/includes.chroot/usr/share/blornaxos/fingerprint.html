@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BlornaxOS fingerprint self-test</title>
+<style>
+  body { font: 15px/1.5 sans-serif; background: #000; color: #eee; max-width: 900px; margin: 2em auto; padding: 0 1em; }
+  h1 { font-size: 1.4em; }
+  table { border-collapse: collapse; width: 100%; }
+  td { border-bottom: 1px solid #333; padding: .3em .5em; vertical-align: top; word-break: break-all; }
+  td:first-child { color: #aaa; width: 32%; word-break: normal; }
+  .hash { font: 1.3em monospace; background: #222; padding: .5em; display: inline-block; }
+  .note { color: #aaa; }
+</style>
+</head>
+<body>
+<h1>BlornaxOS fingerprint self-test</h1>
+<p class="note">Everything runs on this page; nothing is sent anywhere.
+Run it on two different computers, or with different window sizes. If the
+<b>stable hash</b> is the same, a site cannot tell those browsers apart with
+these properties.</p>
+<noscript><p><b>JavaScript is off (Safest level).</b> A site sees only what
+the browser sends in HTTP headers: the user agent and Accept-Language, which
+resistFingerprinting fixes for every user.</p></noscript>
+
+<p>Stable hash: <span class="hash" id="hash">…</span></p>
+<table id="out"></table>
+
+<script>
+"use strict";
+const rows = [];   // [name, value, stable]
+const add = (name, value, stable = true) => rows.push([name, String(value), stable]);
+const tryGet = (f) => { try { return f(); } catch (e) { return "error: " + e.name; } };
+
+add("User agent", navigator.userAgent);
+add("Platform", navigator.platform);
+add("Languages", tryGet(() => navigator.languages.join(", ")));
+add("Time zone", tryGet(() => Intl.DateTimeFormat().resolvedOptions().timeZone));
+add("UTC offset (min)", new Date().getTimezoneOffset());
+add("Locale formats", tryGet(() => new Intl.NumberFormat().format(1234567.89) + " / " + new Date(0).toLocaleString()));
+add("Screen", screen.width + "x" + screen.height + ", depth " + screen.colorDepth);
+add("Available screen", screen.availWidth + "x" + screen.availHeight);
+add("Window (inner)", innerWidth + "x" + innerHeight);
+add("Device pixel ratio", devicePixelRatio);
+add("CPU cores", navigator.hardwareConcurrency);
+add("Device memory", navigator.deviceMemory === undefined ? "hidden" : navigator.deviceMemory);
+add("Touch points", navigator.maxTouchPoints);
+add("Plugins", navigator.plugins.length);
+add("Do Not Track", navigator.doNotTrack);
+add("WebRTC", typeof RTCPeerConnection === "undefined" ? "off" : "ON");
+add("WebGL", tryGet(() => document.createElement("canvas").getContext("webgl") ? "ON" : "off"));
+add("WebGPU", "gpu" in navigator ? "ON" : "off");
+add("Battery API", "getBattery" in navigator ? "ON" : "off");
+add("Gamepad API", "getGamepads" in navigator ? "ON" : "off");
+add("Media devices", "mediaDevices" in navigator ? "ON" : "off");
+add("Speech synthesis", "speechSynthesis" in window ? "ON" : "off");
+add("WebAssembly", typeof WebAssembly === "undefined" ? "off" : "ON");
+
+// Fonts: a font counts as visible if text in it differs in size from the
+// generic fallback.
+const FONTS = ["Arial", "Helvetica", "Times New Roman", "Courier New", "Verdana",
+  "Georgia", "DejaVu Sans", "DejaVu Serif", "DejaVu Sans Mono", "Liberation Sans",
+  "Liberation Serif", "Liberation Mono", "Noto Sans", "Noto Serif", "Noto Color Emoji",
+  "Cantarell", "Ubuntu", "Roboto", "Open Sans", "Fira Sans", "Source Code Pro",
+  "Comic Sans MS", "Calibri", "Segoe UI", "Tahoma", "FreeSans", "FreeSerif",
+  "Droid Sans", "Nimbus Sans", "URW Bookman", "Adwaita Sans"];
+const span = document.createElement("span");
+span.textContent = "mmmmmmmmmmlliWWW@#0123456789";
+span.style.cssText = "position:absolute;left:-9999px;font-size:72px";
+document.body.appendChild(span);
+const size = (f) => { span.style.fontFamily = f; return span.offsetWidth + "x" + span.offsetHeight; };
+const visible = FONTS.filter((f) => ["monospace", "serif", "sans-serif"].some((g) => size("'" + f + "'," + g) !== size(g)));
+span.remove();
+add("Visible fonts (" + visible.length + "/" + FONTS.length + ")", visible.join(", ") || "none");
+
+// Canvas: some browsers randomise or blank the result; shown, not hashed.
+const canvasData = tryGet(() => {
+  const c = document.createElement("canvas");
+  c.width = 220; c.height = 40;
+  const x = c.getContext("2d");
+  x.textBaseline = "top"; x.font = "16px sans-serif";
+  x.fillStyle = "#f60"; x.fillRect(100, 1, 60, 20);
+  x.fillStyle = "#069"; x.fillText("BlornaxOS ✓ çğış", 2, 15);
+  return c.toDataURL();
+});
+
+async function sha256(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+(async () => {
+  add("Canvas hash (not in stable hash)", (await sha256(canvasData)).slice(0, 16), false);
+  const stable = rows.filter((r) => r[2]).map((r) => r[0] + "=" + r[1]).join("\n");
+  document.getElementById("hash").textContent = (await sha256(stable)).slice(0, 16);
+  const table = document.getElementById("out");
+  for (const [name, value] of rows) {
+    const tr = table.insertRow();
+    tr.insertCell().textContent = name;
+    tr.insertCell().textContent = value;
+  }
+})();
+</script>
+</body>
+</html>

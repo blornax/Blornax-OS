@@ -35,3 +35,9 @@ wget-log*
 
 # Report material stays local, separate from the public repo.
 docs/
+
+# Local tooling and generated media
+.claude/
+brag-output*/
+__pycache__/
+build-*.log

@@ -223,6 +223,35 @@ pref("network.gio.supported-protocols", "", locked);
 pref("network.file.disable_unc_paths", true, locked);
 
 // ---------------------------------------------------------------------------
+// Fingerprint uniformity: every BlornaxOS user should look the same.
+// resistFingerprinting (above) already reports UTC, a fixed user agent, 2
+// cores, and so on. What it leaves open is closed here.
+// Letterboxing: the page sees the window rounded down to a 200x100 step,
+// with grey margins, not the exact size of this screen and window.
+pref("privacy.resistFingerprinting.letterboxing", true, locked);
+// Language: always en-US (Accept-Language, navigator.languages, number and
+// date formats), whatever the system locale is. 2 = spoof, never ask.
+pref("privacy.spoof_english", 2, locked);
+pref("intl.accept_languages", "en-US, en", locked);
+pref("javascript.use_us_english_locale", true, locked);
+pref("intl.regional_prefs.use_os_locales", false, locked);
+// Fonts: pages see only a fixed base set, not every installed font.
+pref("layout.css.font-visibility.resistFingerprinting", 1, locked);
+pref("browser.display.use_system_colors", false, locked);
+// APIs that expose hardware or add surface and are useless on eepsites.
+pref("device.sensors.enabled", false, locked);
+pref("dom.gamepad.enabled", false, locked);
+pref("dom.vr.enabled", false, locked);
+pref("dom.webgpu.enabled", false, locked);
+pref("media.webspeech.synth.enabled", false, locked);
+pref("privacy.resistFingerprinting.block_mozAddonManager", true, locked);
+// Links open in tabs, not in new windows of another size.
+pref("browser.link.open_newwindow", 3, locked);
+pref("browser.link.open_newwindow.restriction", 0, locked);
+// Security levels (standard / safer / safest) are chosen when the browser
+// starts; see /usr/local/bin/i2p-browser. Their prefs are not locked here.
+
+// ---------------------------------------------------------------------------
 // No disk traces (the profile itself is in RAM and deleted on exit)
 pref("browser.cache.disk.enable", false, locked);
 pref("browser.sessionstore.resume_from_crash", false, locked);

@@ -7,3 +7,16 @@ Icon=firefox-esr
 Terminal=false
 Categories=Network;WebBrowser;
 StartupNotify=true
+Actions=safer;safest;fingerprint;
+
+[Desktop Action safer]
+Name=I2P Browser (Safer: no JIT, no WebAssembly)
+Exec=/usr/local/bin/i2p-browser --level safer
+
+[Desktop Action safest]
+Name=I2P Browser (Safest: JavaScript off)
+Exec=/usr/local/bin/i2p-browser --level safest
+
+[Desktop Action fingerprint]
+Name=Fingerprint self-test
+Exec=/usr/local/bin/i2p-browser file:///usr/share/blornaxos/fingerprint.html

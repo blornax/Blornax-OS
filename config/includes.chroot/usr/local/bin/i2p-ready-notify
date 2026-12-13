@@ -98,13 +98,24 @@ i2p_state() {
 }
 
 # notify urgency summary body [with-browse-action]
-# Each call replaces the previous bubble (notify-send -r), so status changes
-# never stack up on screen.
+# Low-urgency calls replace the previous bubble (notify-send -r). Normal and
+# critical ones (ready, lost, reconnected) are always a new notification:
+# GNOME Shell does not show a banner again when an expired or already seen
+# notification is replaced, so "I2P is ready" never appeared there. They are
+# sent as critical, which GNOME keeps on screen until it is dismissed; it
+# happens once or twice per session. The desktop-entry hint files them under
+# I2P Browser.
 notify() {
-	local args=(--app-name=I2P --icon=network-transmit-receive --urgency="$1" --print-id)
+	local args=(--app-name=I2P --icon=network-transmit-receive --print-id
+		--hint=string:desktop-entry:i2p-browser)
 	local id
-	id="$(cat "${ID_FILE}" 2>/dev/null)"
-	[[ "${id}" =~ ^[0-9]+$ ]] && args+=(--replace-id="${id}")
+	if [[ "$1" == low ]]; then
+		args+=(--urgency=low)
+		id="$(cat "${ID_FILE}" 2>/dev/null)"
+		[[ "${id}" =~ ^[0-9]+$ ]] && args+=(--replace-id="${id}")
+	else
+		args+=(--urgency=critical)
+	fi
 
 	if ! command -v notify-send >/dev/null; then
 		echo "i2p-ready-notify: $2 - $3" >&2
@@ -144,7 +155,7 @@ while :; do
 				if [[ "${announced}" == lost ]]; then
 					notify normal "I2P reconnected" "Tunnels are working again." browse
 				else
-					notify normal "I2P is ready" "Tunnels are built. You can now browse .i2p sites." browse
+					notify normal "I2P tunnels are ready" "You can open the I2P Browser now. Right after boot, sites can take up to 10 minutes to open: if one says \"Host is down\", wait a minute and retry." browse
 				fi
 				announced=ready
 			fi

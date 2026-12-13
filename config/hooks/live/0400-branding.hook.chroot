@@ -44,7 +44,10 @@ if [ -e "${XFCE_DEFAULT}" ]; then
 	ln -sf "${WP}" "${XFCE_DEFAULT}"
 fi
 
-# GNOME: schema override. Only where glib-compile-schemas exists: GNOME pulls
+# GNOME: schema override. The screen may blank when idle but never locks:
+# the live user's password is the publicly known "live", so a lock protects
+# nothing and only shuts out users who do not know it.
+# Only where glib-compile-schemas exists: GNOME pulls
 # in libglib2.0-bin, the XFCE image does not have it (and does not need it).
 SCHEMAS=/usr/share/glib-2.0/schemas
 if [ -d "${SCHEMAS}" ] && command -v glib-compile-schemas >/dev/null 2>&1; then
@@ -59,6 +62,31 @@ if [ -d "${SCHEMAS}" ] && command -v glib-compile-schemas >/dev/null 2>&1; then
 	picture-uri='file://${WP}'
 	picture-options='scaled'
 	primary-color='#000000'
+	lock-enabled=false
+
+	[org.gnome.desktop.lockdown]
+	disable-lock-screen=true
 	GS
 	glib-compile-schemas "${SCHEMAS}"
+fi
+
+# --- account picture and login screen -----------------------------------------
+# desktop-base puts a Debian logo in /etc/skel/.face (the avatar on GNOME's
+# lock and login screens); live-config copies skel into the live user's home.
+AV=/usr/share/blornaxos/avatar.png
+test -f "${AV}"
+if [ -e /etc/skel/.face ]; then
+	# Divert out of /etc/skel so the Debian original is not copied into $HOME.
+	dpkg-divert --quiet --local --rename --divert /usr/share/blornaxos/skel-face.debian --add /etc/skel/.face
+fi
+cp "${AV}" /etc/skel/.face
+ln -sf .face /etc/skel/.face.icon
+
+# GDM: replace the "debian 13" logo under the login box. gdm3 compiles
+# /etc/gdm3/greeter.dconf-defaults into its dconf database at every start.
+GREETER=/etc/gdm3/greeter.dconf-defaults
+if [ -f "${GREETER}" ]; then
+	test -f /usr/share/blornaxos/gdm-logo.png
+	sed -i "s|^logo=.*|logo='/usr/share/blornaxos/gdm-logo.png'|" "${GREETER}"
+	grep -q "^logo='/usr/share/blornaxos/gdm-logo.png'$" "${GREETER}"
 fi

@@ -114,6 +114,7 @@
       BlornaxOS
     </a>
     <ul>
+      <li><a href="#new">What's new</a></li>
       <li><a href="#why">Why?</a></li>
       <li><a href="#how">How it works</a></li>
       <li><a href="#features">Features</a></li>
@@ -144,6 +145,21 @@
   </div>
 </header>
 
+<section id="new" class="alt">
+  <div class="wrap">
+    <h2>What's new</h2>
+    <p class="sub">In the source now, and in the next ISO release. The current download (v1.0.0) does not have these yet.</p>
+    <div class="grid">
+      <div class="card"><div class="icon g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 11c0 3-1 6-3 8M8 6.5A6 6 0 0 1 18 11c0 2-.3 4-1 6M6 9.5c-.6 1-1 2.2-1 3.5 0 1.5-.3 3-1 4.5M12 7a4 4 0 0 0-4 4c0 2.5-.6 5-2 7"/></svg></div><h3>Fewer ways to tell browsers apart</h3><p>resistFingerprinting is locked on, with letterboxing (the window size is rounded to 200×100 steps), en-US language and formats whatever the system language, a fixed font set, and WebRTC, WebGL and WebGPU off. A local self-test page shows what sites can see.</p></div>
+      <div class="card"><div class="icon g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg></div><h3>Security level at every launch</h3><p>The I2P Browser asks each time: <b>standard</b>, <b>safer</b> (no JIT, WebAssembly or MathML) or <b>safest</b> (JavaScript off). Right-click the launcher to skip the question.</p></div>
+      <div class="card"><div class="icon g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 4v16M15 4v16M4 9h16M4 15h16"/></svg></div><h3>i2pd inside AppArmor</h3><p>The one process allowed on the network now runs under its AppArmor profile, confined to its own files. The build fails if the profile is missing or disabled.</p></div>
+      <div class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg></div><h3>Clearer notifications</h3><p>"I2P tunnels are ready" is sent as a critical notification, so it stays until you close it, and it says that sites can take up to 10 minutes to open right after boot.</p></div>
+      <div class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg></div><h3>No surprise lock screen</h3><p>GNOME's screen lock is off: the live password is public, so a lock protected nothing. Login and lock screens show BlornaxOS and the ghost instead of Debian's name and logo.</p></div>
+      <div class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></div><h3>Tested twice more</h3><p>Two new packet captures on a home line behind CGNAT, before and after these changes: 32,287 and 18,285 packets, zero leaks, a different random MAC address on each boot.</p></div>
+    </div>
+  </div>
+</section>
+
 <section id="why">
   <div class="wrap">
     <h2>Why is a system like this needed?</h2>
@@ -168,7 +184,7 @@
   </div>
 </section>
 
-<section id="how" class="alt">
+<section id="how">
   <div class="wrap">
     <h2>How it works</h2>
     <p class="sub">Protection does not rely on applications behaving correctly; it is enforced by a firewall in the operating system kernel.</p>
@@ -218,7 +234,7 @@
   </div>
 </section>
 
-<section id="features">
+<section id="features" class="alt">
   <div class="wrap">
     <h2>Features</h2>
     <p class="sub">Each measure was added to close a known leak.</p>
@@ -235,7 +251,7 @@
   </div>
 </section>
 
-<section id="results" class="alt">
+<section id="results">
   <div class="wrap">
     <h2>Test results</h2>
     <p class="sub">The system was tested in a QEMU virtual machine and on a real home network. Below are measured results.</p>
@@ -275,10 +291,20 @@
       </table>
       <p class="cap" style="margin-top:12px">Everything that left the machine was DHCP or the I2P router: DNS only for reseed and time-server names, HTTPS only to reseed servers, time sync, and encrypted connections to 213 I2P peers. No plain HTTP, no IPv6, no mDNS/LLMNR; the MAC address was random and DHCP sent no host name.</p>
     </div>
+    <div class="result" style="margin-top:34px">
+      <h3>Two more captures, December 2026</h3>
+      <p class="cap">The GNOME image was booted on a home line behind CGNAT (QEMU with passt) and its traffic recorded, once before and once after the browser and AppArmor changes. Each capture was checked with <code>scripts/pcap-leak-check.sh</code>.</p>
+      <table>
+        <tr><th>Image</th><th class="num">Length</th><th class="num">Packets</th><th class="num">Leaks</th></tr>
+        <tr><td>Before the changes</td><td class="num">41 min</td><td class="num">32,287</td><td class="num">0</td></tr>
+        <tr><td>With fingerprinting defences and AppArmor</td><td class="num">21 min</td><td class="num">18,285</td><td class="num">0</td></tr>
+      </table>
+      <p class="cap" style="margin-top:12px">In the second session <code>http://example.com</code> gave "Outproxy failure" and nothing for it appeared on the wire, and the system log showed no AppArmor denials. The MAC address was <code>4e:be:f1:22:fc:75</code> on the first boot and <code>de:95:7a:a4:34:f8</code> on the second.</p>
+    </div>
   </div>
 </section>
 
-<section id="usage">
+<section id="usage" class="alt">
   <div class="wrap">
     <h2>Download</h2>
     <p class="sub">Pick a desktop, download the ISO, write it to a USB stick and boot the computer from it.</p>
@@ -287,7 +313,7 @@
         <li><b>Download an ISO and verify it.</b> Compare the SHA-256 checksum of the file with the one published next to it.</li>
         <li><b>Write it to a USB stick.</b> Use a tool such as balenaEtcher, or <code>dd</code> on Linux. Everything on the stick is erased.</li>
         <li><b>Boot from the USB stick.</b> Pick the stick in the boot menu. The desktop logs in automatically.</li>
-        <li><b>Wait for "I2P is ready".</b> This usually takes 2–5 minutes. Give the first sites a few more minutes.</li>
+        <li><b>Wait for "I2P is ready".</b> This usually takes 2–5 minutes. Right after boot, the first sites can take up to about 10 minutes to open.</li>
         <li><b>Open the I2P Browser.</b> Type addresses with <code>http://</code>, for example <code>http://stats.i2p</code>.</li>
       </ol>
       <div class="downloads">
@@ -313,13 +339,13 @@
   </div>
 </section>
 
-<section class="alt">
+<section>
   <div class="wrap">
     <h2>Limitations</h2>
     <p class="sub">No system protects against every threat. Known limits:</p>
     <ul class="lim">
       <li>Regular internet sites are unreachable; the system only connects to .i2p sites.</li>
-      <li>Because the system starts from scratch on every boot, the first sites can take a few minutes to open.</li>
+      <li>Because the system starts from scratch on every boot, the first sites can take up to about 10 minutes to open.</li>
       <li>Many I2P sites are run by volunteers and are not always online.</li>
       <li>Your ISP can see that you use I2P, but not which sites you visit.</li>
       <li>It does not protect against hardware-level spyware already planted on the computer.</li>
@@ -327,7 +353,7 @@
   </div>
 </section>
 
-<section id="support">
+<section id="support" class="alt">
   <div class="wrap">
     <h2>Support the project</h2>
     <p class="sub">BlornaxOS is free and open source, and it stays that way. If it is useful to you, a donation helps keep it going.</p>
@@ -354,7 +380,7 @@
   </div>
 </section>
 
-<section id="faq" class="alt">
+<section id="faq">
   <div class="wrap">
     <h2>Frequently asked questions</h2>
     <details><summary>How is it different from Tor?</summary><p>Tor is mostly used for anonymous access to the regular internet. I2P is a peer-to-peer network designed for services inside the network itself (.i2p sites), where every participant is also a router. Most similar live systems are built on Tor; this project is built on I2P.</p></details>
