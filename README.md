@@ -167,10 +167,11 @@ On 2026-12-13 the test was repeated twice on a home line behind CGNAT
 | GNOME, before the browser/AppArmor changes | 41 min | 32,287 | all 0 | `4e:be:f1:22:fc:75` |
 | GNOME, with fingerprinting defences and AppArmor | 21 min | 18,285 | all 0 | `de:95:7a:a4:34:f8` |
 
-In the second session `http://example.com` gave "Outproxy failure" with no DNS
-query or HTTP for it on the wire, and `journalctl -b | grep DENIED` printed
-nothing (AppArmor did not block i2pd). The MAC address was different on each
-boot.
+In both sessions `http://example.com` gave "Outproxy failure" with no DNS
+query or HTTP for it on the wire; .i2p sites opened, and only sites that were
+offline answered "Host is down". In the second session
+`journalctl -b | grep DENIED` printed nothing (AppArmor did not block i2pd).
+The MAC address was different on each boot.
 
 Repeat it:
 
