@@ -10,6 +10,26 @@ through [I2P](https://geti2p.net) (`i2pd`) instead of Tor. Built with
 > **Early project.** BlornaxOS is young and has not been independently
 > audited. Do not rely on it alone if your safety depends on staying anonymous.
 
+## Verify the download
+
+Releases from v1.1.0 on are signed. `SHA256SUMS` lists the ISO checksums and
+`SHA256SUMS.asc` is its signature, made with the BlornaxOS release key
+(`blornaxos-signing-key.asc` in this repository):
+
+```
+BlornaxOS Release Signing
+FABB CD72 71A4 A261 49F8  26B9 878D 971D 7CE9 789A
+```
+
+```sh
+gpg --import blornaxos-signing-key.asc
+gpg --verify SHA256SUMS.asc SHA256SUMS      # must say "Good signature" from the key above
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+Check that the fingerprint gpg prints matches the one above, here and on the
+website. A "Good signature" from any other key means nothing.
+
 ## Build
 
 Requires a Debian host with `live-build` installed. `lb build` needs root.

@@ -310,7 +310,7 @@
     <p class="sub">Pick a desktop, download the ISO, write it to a USB stick and boot the computer from it.</p>
     <div class="two">
       <ol class="steps">
-        <li><b>Download an ISO and verify it.</b> Compare the SHA-256 checksum of the file with the one published next to it.</li>
+        <li><b>Download an ISO and verify it.</b> Check that <code>SHA256SUMS</code> is signed by the BlornaxOS release key, then compare the ISO's checksum with it (see below).</li>
         <li><b>Write it to a USB stick.</b> Use a tool such as balenaEtcher, or <code>dd</code> on Linux. Everything on the stick is erased.</li>
         <li><b>Boot from the USB stick.</b> Pick the stick in the boot menu. The desktop logs in automatically.</li>
         <li><b>Wait for "I2P is ready".</b> This usually takes 2–5 minutes. Right after boot, the first sites can take up to about 10 minutes to open.</li>
@@ -336,6 +336,12 @@
         <p class="cap">Needs a 64-bit PC, a USB stick of 4 GB or more, and 4 GB of RAM.</p>
       </div>
     </div>
+    <div class="note" id="verify" style="margin-top:28px"><b>Verify the signature.</b> From v1.1.0 on, every release has <code>SHA256SUMS</code> and its signature <code>SHA256SUMS.asc</code>, made with the <a href="assets/blornaxos-signing-key.asc">BlornaxOS release key</a>. Its fingerprint is
+      <code style="display:block;margin:10px 0">FABB CD72 71A4 A261 49F8  26B9 878D 971D 7CE9 789A</code>
+      <code style="display:block;white-space:pre;overflow-x:auto">gpg --import blornaxos-signing-key.asc
+gpg --verify SHA256SUMS.asc SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS</code>
+      <span style="display:block;margin-top:10px">gpg must report a good signature from the fingerprint above, and the same fingerprint appears in the project's README. A good signature from any other key means nothing.</span></div>
   </div>
 </section>
 
