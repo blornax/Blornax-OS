@@ -8,6 +8,15 @@ chmod 0755 /usr/local/lib/i2plive/reseed-watch
 systemctl enable i2plive-reseed-watch.service
 systemctl enable NetworkManager.service
 
+# Optional administration password, asked at boot (the image boots "noroot").
+# Fail the build if a tool it needs is missing: without it there would be no
+# way to administer the system, and no error until someone tried.
+chmod 0755 /usr/local/lib/i2plive/admin-password
+for tool in systemd-ask-password chpasswd gpasswd passwd visudo; do
+	command -v "${tool}" >/dev/null || { echo "0100-services: ${tool} missing" >&2; exit 1; }
+done
+systemctl enable blornaxos-admin-password.service
+
 for unit in \
 	avahi-daemon.service avahi-daemon.socket \
 	cups.service cups.socket cups.path cups-browsed.service \

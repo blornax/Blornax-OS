@@ -30,6 +30,11 @@
 # Started per desktop session from /etc/xdg/autostart. Overridable via env:
 #   I2P_CONSOLE=127.0.0.1:7070  I2P_POLL=10  I2P_READY_CONFIRM=2  I2P_LOST_AFTER=120
 set -u
+# The patterns below use [a-z]. In tr_TR.UTF-8 GNU grep's [a-z] does not
+# contain "i", so "established", "failed", ... never matched and "ready" was
+# never announced (audit B5). C.UTF-8 keeps byte order ranges and still lets
+# notify-send take UTF-8 text.
+export LC_ALL=C.UTF-8
 
 CONSOLE="${I2P_CONSOLE:-127.0.0.1:7070}"
 CONSOLE_HOST="${CONSOLE%:*}"

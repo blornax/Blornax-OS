@@ -148,7 +148,7 @@
 <section id="new" class="alt">
   <div class="wrap">
     <h2>What's new</h2>
-    <p class="sub">In the source now, and in the next ISO release. The current download (v1.0.0) does not have these yet.</p>
+    <p class="sub">All of these are in v1.1.0, the current download.</p>
     <div class="grid">
       <div class="card"><div class="icon g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 11c0 3-1 6-3 8M8 6.5A6 6 0 0 1 18 11c0 2-.3 4-1 6M6 9.5c-.6 1-1 2.2-1 3.5 0 1.5-.3 3-1 4.5M12 7a4 4 0 0 0-4 4c0 2.5-.6 5-2 7"/></svg></div><h3>Fewer ways to tell browsers apart</h3><p>resistFingerprinting is locked on, with letterboxing (the window size is rounded to 200×100 steps), en-US language and formats whatever the system language, a fixed font set, and WebRTC, WebGL and WebGPU off. A local self-test page shows what sites can see.</p></div>
       <div class="card"><div class="icon g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></svg></div><h3>Security level at every launch</h3><p>The I2P Browser asks each time: <b>standard</b>, <b>safer</b> (no JIT, WebAssembly or MathML) or <b>safest</b> (JavaScript off). Right-click the launcher to skip the question.</p></div>
@@ -157,6 +157,7 @@
       <div class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg></div><h3>No surprise lock screen</h3><p>GNOME's screen lock is off: the live password is public, so a lock protected nothing. Login and lock screens show BlornaxOS and the ghost instead of Debian's name and logo.</p></div>
       <div class="card"><div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></div><h3>Tested twice more</h3><p>Two new packet captures on a home line behind CGNAT, before and after these changes: 32,287 and 18,285 packets, zero leaks, a different random MAC address on each boot.</p></div>
     </div>
+    <div class="note" style="margin-top:28px"><b>Coming in the next release.</b> In the source now, not in v1.1.0: the system asks at boot for an optional administrator password. Skip it and nobody can get administrator rights in that session, not even a program running as you, so nothing can switch off the firewall. The browser no longer contacts Mozilla or Google update servers, GNOME and XFCE show the same fonts to sites, and the I2P router runs in an extra systemd sandbox.</div>
   </div>
 </section>
 
@@ -389,7 +390,7 @@ sha256sum --check --ignore-missing SHA256SUMS</code>
 <section id="faq">
   <div class="wrap">
     <h2>Frequently asked questions</h2>
-    <details><summary>How is it different from Tor?</summary><p>Tor is mostly used for anonymous access to the regular internet. I2P is a peer-to-peer network designed for services inside the network itself (.i2p sites), where every participant is also a router. Most similar live systems are built on Tor; this project is built on I2P.</p></details>
+    <details><summary>How is it different from Tor?</summary><p>Tor is mostly used for anonymous access to the regular internet. I2P is a peer-to-peer network designed for services inside the network itself (.i2p sites), where participants can relay traffic for each other. BlornaxOS runs a client-only router: it relays nothing for others and has no exit to the regular internet. Most similar live systems are built on Tor; this project is built on I2P.</p></details>
     <details><summary>Does it install anything on my computer?</summary><p>No. The system loads from the USB stick into RAM and does not touch the computer's disk. Remove the stick and reboot, and your usual system starts.</p></details>
     <details><summary>I get "Host is down". What should I do?</summary><p>Wait for the "I2P is ready" notification, then a few more minutes. Reload the page after 10–20 seconds. If the error persists, the site may be offline right now; try another one.</p></details>
     <details><summary>Does a wrong clock matter?</summary><p>I2P expects a correct clock. i2pd corrects its own time, but a correct computer clock still makes the first connection easier.</p></details>

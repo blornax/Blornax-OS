@@ -73,4 +73,7 @@ if ! (exec 3<>/dev/tcp/127.0.0.1/4444) 2>/dev/null; then
 	     "I2P can take a few minutes to bootstrap." >&2
 fi
 
+# Without this, release builds ignore the locked services.settings.server
+# pref and contact Mozilla's Remote Settings server (see i2plive.js).
+export MOZ_REMOTE_SETTINGS_DEVTOOLS=1
 firefox-esr --no-remote --new-instance --profile "${PROFILE}" "$@"

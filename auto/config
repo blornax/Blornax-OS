@@ -15,13 +15,22 @@ cp "desktops/${DESKTOP}.list.chroot" config/package-lists/desktop.list.chroot
 
 DE_UPPER="$(echo "${DESKTOP}" | tr '[:lower:]' '[:upper:]')"
 
-# Kernel cmdline: no swap, no IPv6, free-time memory poisoning (amnesia),
-# plus common hardening flags. Generic hostname/username avoid fingerprinting;
+# Kernel cmdline: no IPv6, free-time memory poisoning (amnesia), plus common
+# hardening flags. Generic hostname/username avoid fingerprinting;
 # user-fullname replaces live-config's "Debian Live user" on login/lock screens.
-BOOTAPPEND="boot=live components quiet splash noswap \
-hostname=localhost username=amnesia user-fullname=BlornaxOS \
+# Swap: this live-boot only uses swap when booted with "swap", so there is
+# nothing to turn off ("noswap" was a no-op and is gone).
+# noroot: live-config gives the user no passwordless sudo and no polkit
+# "yes" rule. Administration is only possible with the optional password
+# asked at boot (blornaxos-admin-password.service).
+PRIVACY="noroot hostname=localhost username=amnesia user-fullname=BlornaxOS \
 ipv6.disable=1 init_on_free=1 init_on_alloc=1 page_alloc.shuffle=1 \
 slab_nomerge randomize_kstack_offset=on vsyscall=none"
+BOOTAPPEND="boot=live components quiet splash ${PRIVACY}"
+# The fail-safe entry keeps live-build's hardware-compatibility flags but must
+# not drop the privacy flags: people pick it exactly when something goes wrong.
+BOOTAPPEND_FAILSAFE="boot=live components ${PRIVACY} \
+memtest noapic noapm nodma nomce nosmp nosplash vga=788"
 
 lb config noauto \
 	--mode debian \
@@ -36,8 +45,9 @@ lb config noauto \
 	--security true \
 	--updates true \
 	--memtest none \
-	--iso-application "I2P Live OS (${DESKTOP})" \
-	--iso-publisher "i2p-live-os" \
-	--iso-volume "I2PLIVE_${DE_UPPER}" \
+	--iso-application "BlornaxOS (${DESKTOP})" \
+	--iso-publisher "BlornaxOS" \
+	--iso-volume "BLORNAXOS_${DE_UPPER}" \
 	--bootappend-live "${BOOTAPPEND}" \
+	--bootappend-live-failsafe "${BOOTAPPEND_FAILSAFE}" \
 	"${@}"

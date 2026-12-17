@@ -1,0 +1,23 @@
+// BlornaxOS: polkit rules for the live session.
+//
+// The image boots with "noroot": the live user is not in group sudo and
+// live-config writes no "always yes" rule. Debian's default admin identity is
+// group sudo, which is now empty, so admin actions name root instead: the
+// desktop's password dialog asks for the administration password set at boot
+// (/usr/local/lib/i2plive/admin-password). With no password set, root is
+// locked and every admin action is refused.
+polkit.addAdminRule(function(action, subject) {
+    return ["unix-user:root"];
+});
+
+// Saving a Wi-Fi network is a "system" NetworkManager connection. Debian
+// allows it for groups sudo and netdev; allow it for the user at the active
+// local session too, so joining Wi-Fi never needs the admin password. This
+// does not touch the kill switch (nftables), which no NetworkManager
+// setting can open.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.NetworkManager.settings.modify.system" &&
+        subject.local && subject.active && subject.user == "amnesia") {
+        return polkit.Result.YES;
+    }
+});

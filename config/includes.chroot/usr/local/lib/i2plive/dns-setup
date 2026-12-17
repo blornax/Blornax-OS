@@ -18,7 +18,7 @@ getent group i2pd >/dev/null || { echo "dns-setup: group i2pd does not exist" >&
 
 tmp="$(mktemp /etc/.resolv.conf.XXXXXX)"
 cat > "${tmp}" <<'CONF'
-# I2P Live OS: clearnet DNS is disabled. See /usr/local/lib/i2plive/dns-setup
+# BlornaxOS: clearnet DNS is disabled. See /usr/local/lib/i2plive/dns-setup
 nameserver 127.0.0.1
 options attempts:1 timeout:1
 CONF

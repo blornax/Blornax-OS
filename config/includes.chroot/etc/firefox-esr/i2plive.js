@@ -1,4 +1,4 @@
-// I2P Live OS: system-wide, LOCKED Firefox ESR preferences.
+// BlornaxOS: system-wide, LOCKED Firefox ESR preferences.
 //
 // Debian's firefox-esr reads every *.js file in /etc/firefox-esr as a default
 // preferences file (browser/defaults/syspref -> /etc/firefox-esr), for every
@@ -129,8 +129,12 @@ pref("browser.tabs.crashReporting.sendReport", false, locked);
 pref("browser.crashReports.unsubmittedCheck.autoSubmit2", false, locked);
 
 // Remote Settings (firefox.settings.services.mozilla.com): blocklists,
-// CRLite, intermediates, search config, ... Also disabled by the
-// DisableRemoteSettingsAndAcceptSecurityConsequences policy.
+// CRLite, intermediates, search config, ...
+// Release builds IGNORE this pref (services-settings/Utils.sys.mjs) unless
+// MOZ_REMOTE_SETTINGS_DEVTOOLS=1 is in the environment; without it Firefox
+// still sent "CONNECT firefox.settings.services.mozilla.com:443" to i2pd on
+// every start (audit B6). /usr/local/bin/i2p-browser and
+// /etc/environment.d/90-blornaxos.conf set that variable.
 pref("services.settings.server", "data:,#remote-settings-disabled/v1", locked);
 pref("extensions.blocklist.enabled", false, locked);
 pref("security.remote_settings.crlite_filters.enabled", false, locked);
@@ -181,6 +185,12 @@ pref("media.gmp-manager.url", "", locked);
 pref("media.gmp-gmpopenh264.enabled", false, locked);
 pref("media.gmp-widevinecdm.enabled", false, locked);
 pref("media.eme.enabled", false, locked);
+// Widevine is also fetched through Chromium's component updater at
+// update.googleapis.com (browser/app/profile/firefox.js), which the prefs above
+// do not cover (audit B6). Measured: with these two, no request.
+pref("media.gmp-manager.chromium-update-url", "", locked);
+pref("media.gmp-widevinecdm.allow-chromium-update", false, locked);
+pref("media.gmp-manager.updateEnabled", false, locked);
 pref("dom.push.enabled", false, locked);
 pref("dom.push.serverURL", "", locked);
 pref("dom.push.connection.enabled", false, locked);
@@ -224,8 +234,9 @@ pref("network.file.disable_unc_paths", true, locked);
 
 // ---------------------------------------------------------------------------
 // Fingerprint uniformity: every BlornaxOS user should look the same.
-// resistFingerprinting (above) already reports UTC, a fixed user agent, 2
-// cores, and so on. What it leaves open is closed here.
+// resistFingerprinting (above) already reports a UTC+0 time zone
+// (Atlantic/Reykjavik), a fixed user agent, 4 cores, and so on (measured on
+// Firefox ESR 153). What it leaves open is closed here.
 // Letterboxing: the page sees the window rounded down to a 200x100 step,
 // with grey margins, not the exact size of this screen and window.
 pref("privacy.resistFingerprinting.letterboxing", true, locked);
@@ -237,6 +248,10 @@ pref("javascript.use_us_english_locale", true, locked);
 pref("intl.regional_prefs.use_os_locales", false, locked);
 // Fonts: pages see only a fixed base set, not every installed font.
 pref("layout.css.font-visibility.resistFingerprinting", 1, locked);
+// That base set still differed: GNOME showed 7 fonts (Cantarell, Nimbus,
+// URW...), XFCE 3 (audit B4). Only the DejaVu fonts, which both images ship
+// (fonts-dejavu in base.list.chroot), are visible now: 3 on both.
+pref("font.system.whitelist", "DejaVu Sans, DejaVu Serif, DejaVu Sans Mono", locked);
 pref("browser.display.use_system_colors", false, locked);
 // APIs that expose hardware or add surface and are useless on eepsites.
 pref("device.sensors.enabled", false, locked);

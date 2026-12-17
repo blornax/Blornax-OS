@@ -1,0 +1,4 @@
+# BlornaxOS: same variable as /etc/environment.d/90-blornaxos.conf, for X
+# sessions started through /etc/X11/Xsession (XFCE via LightDM), which do not
+# read environment.d. See /etc/firefox-esr/i2plive.js.
+export MOZ_REMOTE_SETTINGS_DEVTOOLS=1

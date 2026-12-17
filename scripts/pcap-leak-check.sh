@@ -46,8 +46,17 @@ GIP="$(t -Y 'ip.src != 10.0.2.2 && ip.src != 10.0.2.3 && !dhcp && ip' -T fields 
 [[ -n "${GMAC}" ]] || GMAC="$(t -Y "ip.src == ${GIP}" -T fields -e eth.src | head -n1)"
 OUT="eth.src == ${GMAC}"
 
-# Reseed and NTP host names i2pd may look up.
-OK_DNS='reseed|i2pseed|i2pgit|incognet|novg\.net|mk16\.de|ghativega|memcpy|creativecowpat|i2pd\.xyz|pool\.ntp\.org|ntp'
+# Reseed and NTP host names i2pd may look up: exact names, not substrings
+# (a substring match passed "evil-ntp-tracker.com"; audit B9). The reseed list
+# is the one built into i2pd 2.56 (strings /usr/bin/i2pd | grep https://);
+# update it when i2pd changes its list. NTP: i2pd's default 0-3.pool.ntp.org.
+OK_DNS='^(coconut\.incognet\.io|i2p\.ghativega\.in|i2p\.novg\.net|i2pseed\.creativecowpat\.net|reseed2\.i2p\.net|reseed\.diva\.exchange|reseed-fr\.i2pd\.xyz|reseed-pl\.i2pd\.xyz|reseed\.i2pgit\.org|reseed\.memcpy\.io|reseed\.onion\.im|reseed\.stormycloud\.org|www2\.mk16\.de|[0-3]\.pool\.ntp\.org)\.?$'
+
+# The guest's gateway and DNS server, from the DHCP answer. slirp uses
+# 10.0.2.2/10.0.2.3; passt hands out the host's own gateway instead, so a
+# fixed list flagged passt's ICMP to the gateway as a leak.
+LAN="$(t -Y 'dhcp.option.dhcp == 5' -T fields -e dhcp.option.router -e dhcp.option.domain_name_server | head -n1 | tr '\t,' '\n\n' | grep -E '^[0-9.]+$' | sort -u | paste -sd, -)"
+[[ -n "${LAN}" ]] || LAN="10.0.2.2,10.0.2.3"
 
 fail=0
 row() { printf '  %-44s %s\n' "$1" "$(num "$2")"; }
@@ -75,7 +84,7 @@ n="$(t -Y "${OUT} && tls.handshake.extensions_server_name" -T fields -e tls.hand
 n="$(num "${n}")" || exit 2; (( n == 0 )) && row "TLS to hosts other than reseed servers" 0 || bad "TLS to hosts other than reseed servers" "${n}"
 for chk in "plain HTTP|http" "IPv6|ipv6" "mDNS / LLMNR / NetBIOS / SSDP|mdns || llmnr || nbns || ssdp" \
            "UDP other than DNS/DHCP/NTP|udp && !dns && !dhcp && !ntp" \
-           "ICMP leaving the virtual LAN|icmp && !(ip.dst in {10.0.2.2, 10.0.2.3})"; do
+           "ICMP leaving the virtual LAN|icmp && !(ip.dst in {${LAN//,/, }})"; do
 	name="${chk%%|*}"; filter="${chk#*|}"
 	n="$(count "${OUT} && (${filter})")"
 	n="$(num "${n}")" || exit 2; (( n == 0 )) && row "${name}" 0 || bad "${name}" "${n}"

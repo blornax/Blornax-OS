@@ -66,7 +66,11 @@ config/includes.chroot/          files copied into the image:
   etc/memlockd.d/                keep emergency-wipe path resident in RAM
   etc/xdg/autostart/             i2p-ready-notify in every desktop session
   etc/i2pd/                      i2pd router + tunnels config
-  etc/systemd/system/*.d/        i2pd & NetworkManager require nftables
+  etc/systemd/system/*.d/        i2pd & NetworkManager require nftables;
+                                 i2pd systemd sandbox (40-sandbox.conf)
+  etc/systemd/system/blornaxos-admin-password.service  boot question for
+                                 the optional administration password
+  etc/polkit-1/rules.d/          admin dialogs ask for root; Wi-Fi needs none
   etc/NetworkManager/conf.d/     MAC randomisation, no hostname/connectivity leaks
   etc/i2p-browser/user.js        browser profile template (unlocked UX defaults)
   etc/firefox-esr/i2plive.js     LOCKED prefs for every profile: no DNS, no
@@ -76,7 +80,7 @@ config/includes.chroot/          files copied into the image:
   usr/local/bin/i2p-browser      throwaway-profile launcher, security levels
   usr/share/blornaxos/fingerprint.html  local fingerprint self-test page
   usr/local/bin/i2p-ready-notify desktop notification when tunnels are up/lost
-  usr/local/lib/i2plive/         RAM wipe, boot-medium watch, DNS setup,
+  usr/local/lib/i2plive/         admin-password, RAM wipe, boot-medium watch, DNS setup,
                                  reseed-watch (restart i2pd if its reseed stalled)
   usr/lib/systemd/system-shutdown/i2plive-memwipe  final sdmem pass
 ```
@@ -117,9 +121,20 @@ regenerated files.
   i2pd and NetworkManager `Require` nftables, so a broken ruleset means no network.
   i2pd itself runs under Debian's AppArmor profile (`usr.bin.i2pd`): it may
   read its config and write only its own data, so a bug in the one process
-  allowed on the network cannot reach the user's files.
-- **Amnesia:** RAM-only live system, no persistence, `noswap`,
-  `init_on_free=1`, core dumps disabled, browser profile deleted on exit.
+  allowed on the network cannot reach the user's files. On top of that,
+  `i2pd.service.d/40-sandbox.conf` gives it a systemd sandbox (read-only
+  system, no capabilities, syscall filter).
+- **Administration:** the image boots with live-config's `noroot`, so the
+  live user has no passwordless `sudo` (otherwise any program running as
+  the user could flush the kill switch). Before the login screen the boot
+  console asks for an optional **administration (root) password** for this
+  session (US keyboard layout). Press Enter to skip: root stays locked and
+  `sudo` refuses. With a password, `sudo`, `su` and the desktop's password
+  dialogs ask for it. It lives in RAM and is gone at shutdown. Joining Wi-Fi
+  never needs it.
+- **Amnesia:** RAM-only live system, no persistence, no swap (live-boot
+  only uses swap when booted with `swap`), `init_on_free=1`, core dumps
+  disabled, browser profile deleted on exit.
 - **RAM wipe:** at shutdown `i2plive-memwipe.service` deletes RAM-resident
   session data (home, logs, i2pd state, Wi-Fi profiles) after sessions and
   i2pd stop, so `init_on_free=1` zeroes it; then the systemd-shutdown hook
@@ -135,12 +150,19 @@ regenerated files.
   `network.dns.disabled` locked; `.i2p` names resolve inside i2pd. HTTPS-Only/
   HTTPS-First are locked off (an `https://x.i2p` load becomes a CONNECT that
   i2pd answers with 500, which Firefox shows as its own error page), and
-  telemetry, Remote Settings, captive-portal and region/geo lookups are
-  disabled so Firefox sends nothing that would hit i2pd as "Outproxy failure".
+  telemetry, Remote Settings, Widevine/plugin updates, captive-portal and
+  region/geo lookups are disabled. Release builds of Firefox ignore the
+  Remote Settings server pref unless `MOZ_REMOTE_SETTINGS_DEVTOOLS=1` is set,
+  so the launcher and the session environment set it. Measured with the
+  image's Firefox ESR 153 (30 s headless runs, GNOME and XFCE): it sent
+  nothing to the proxy except the page that was opened. (Before
+  this fix it asked i2pd for `firefox.settings.services.mozilla.com` and
+  `update.googleapis.com`, which i2pd refused as "Outproxy failure".)
 - **Browser fingerprint:** the aim is that every BlornaxOS browser looks the
-  same. `privacy.resistFingerprinting` is locked on (UTC, fixed user agent and
-  core count), with letterboxing (window size rounded to 200x100 steps),
-  en-US language and formats whatever the system locale, a fixed font set,
+  same. `privacy.resistFingerprinting` is locked on (UTC+0 time zone, fixed user
+  agent and core count), with letterboxing (window size rounded to 200x100 steps),
+  en-US language and formats whatever the system locale, the same three
+  DejaVu fonts on GNOME and XFCE (`font.system.whitelist`),
   and WebRTC, WebGL, WebGPU, sensors, gamepad and speech APIs off. Links
   open in tabs. Three security levels; a dialog asks for one at every start
   (or right-click the launcher, or `i2p-browser --level ...`): **standard**; **safer** (no JIT,

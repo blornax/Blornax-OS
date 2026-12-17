@@ -1,4 +1,4 @@
-# I2P Live OS: address book seed for i2pd.
+# BlornaxOS: address book seed for i2pd.
 # i2pd imports this file on first start, when its address store
 # (/var/lib/i2pd/addressbook) is empty, which is every boot of the live system.
 # After that the [addressbook] subscriptions in i2pd.conf keep it up to date.

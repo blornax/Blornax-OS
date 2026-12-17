@@ -19,4 +19,18 @@ THEME=boot/grub/live-theme/theme.txt
 	-e 's/^menu color sel\t\t\* #ffffffff/menu color sel\t\t* #ff000000/' \
 	-e 's/^menu color hotsel\t1;7;37;40 #ffffffff/menu color hotsel\t1;7;37;40 #ff000000/' \
 	isolinux/stdmenu.cfg
+
+# Every live boot entry (normal and fail-safe) must carry the privacy flags.
+# Fail the build otherwise (audit B2: fail-safe once had none of them).
+for f in boot/grub/grub.cfg isolinux/live.cfg; do
+	[ -f "${f}" ] || continue
+	grep -E '^[[:space:]]*(linux|append)[[:space:]].*boot=live' "${f}" | while read -r line; do
+		for flag in noroot init_on_free=1 username=amnesia hostname=localhost ipv6.disable=1; do
+			case " ${line} " in
+				*" ${flag} "*) ;;
+				*) echo "0900-branding: ${f}: boot entry without ${flag}: ${line}" >&2; exit 1 ;;
+			esac
+		done
+	done || exit 1
+done
 exit 0
