@@ -1,0 +1,66 @@
+#!/bin/bash
+# Backstop for the emergency shutdown: if the boot medium is gone and the
+# machine is still on after DEADLINE seconds, power it off through the kernel.
+#
+# The udev rule written by medium-watch is the normal path. On the first real
+# test it did not end in a power off: the screen filled with SQUASHFS errors
+# for an hour. This watcher does not depend on udev, on systemd finishing its
+# shutdown, or on reading anything from the (missing) medium:
+#
+#   - it only uses bash builtins (test, read, echo) after start-up, and bash
+#     and this file are pinned in RAM by memlockd;
+#   - it notices removal by polling sysfs, which lives in the kernel;
+#   - it sleeps with "read -t" on a FIFO in /run, which never gets data;
+#   - systemd starts it with argv[0] "@i2plive-medium-poll". systemd-shutdown
+#     never kills processes whose argv[0] starts with "@", so the countdown
+#     survives into the final shutdown stage, where a hang would otherwise be
+#     forever;
+#   - the final power off is /proc/sysrq-trigger, which root can always use,
+#     whatever kernel.sysrq says.
+#
+# Everything sits inside main() so bash has parsed it all before it runs and
+# never needs to read more of this file.
+
+main() {
+	local conf=/run/i2plive/medium-watch.conf
+	local fifo=/run/i2plive/medium-poll.fifo
+	local deadline=30
+	local paths p
+
+	if [ ! -r "${conf}" ]; then
+		echo "medium-poll: no live medium recorded (toram?); nothing to watch"
+		return 0
+	fi
+	read -r paths < "${conf}"
+	[ -n "${paths}" ] || return 0
+	exec 3<> "${fifo}" || return 1
+	echo "medium-poll: watching ${paths}"
+
+	while :; do
+		for p in ${paths}; do
+			[ -e "${p}" ] || break 2
+		done
+		read -r -t 1 -u 3 _
+	done
+
+	# Only KERN_EMERG on the console: the SQUASHFS read errors that follow a
+	# removal would otherwise bury the messages below.
+	echo 1 > /proc/sys/kernel/printk
+	echo "BlornaxOS: boot medium removed - wiping and powering off (forced in ${deadline}s)" > /dev/console
+
+	# Normally the udev rule has already started it; starting it again is a
+	# no-op. If udev missed the removal, this is what starts the wipe.
+	/usr/bin/systemctl --no-block start i2plive-emergency-shutdown.service
+
+	read -r -t "${deadline}" -u 3 _
+
+	echo "BlornaxOS: shutdown did not finish in ${deadline}s - forcing power off" > /dev/console
+	echo s > /proc/sysrq-trigger	# sync other disks the user may have mounted
+	read -r -t 2 -u 3 _
+	echo u > /proc/sysrq-trigger	# remount everything read-only
+	read -r -t 2 -u 3 _
+	echo o > /proc/sysrq-trigger	# power off
+}
+
+main "$@"
+exit

@@ -8,6 +8,10 @@
 set -eu
 
 RULES=/run/udev/rules.d/90-i2plive-medium.rules
+# For medium-poll (the backstop): sysfs nodes that vanish with the medium,
+# and a FIFO it sleeps on.
+CONF=/run/i2plive/medium-watch.conf
+FIFO=/run/i2plive/medium-poll.fifo
 UNIT=i2plive-emergency-shutdown.service
 RUN="RUN+=\"/usr/bin/systemctl --no-block start ${UNIT}\""
 
@@ -23,15 +27,19 @@ if [ -z "${src}" ] || [ ! -b "${src}" ]; then
 fi
 
 install -d -m 0755 "$(dirname "${RULES}")"
+install -d -m 0755 "$(dirname "${CONF}")"
+watch=""
 {
 	echo "# Generated at boot by /usr/local/lib/i2plive/medium-watch for ${src}"
 	part_path="$(udevadm info -q path -n "${src}")"
 	echo "ACTION==\"remove\", SUBSYSTEM==\"block\", DEVPATH==\"${part_path}\", ${RUN}"
+	watch="/sys${part_path}"
 
 	parent="$(lsblk -ndo PKNAME "${src}" 2>/dev/null || true)"
 	if [ -n "${parent}" ]; then
 		disk_path="$(udevadm info -q path -n "/dev/${parent}")"
 		echo "ACTION==\"remove\", SUBSYSTEM==\"block\", DEVPATH==\"${disk_path}\", ${RUN}"
+		watch="${watch} /sys${disk_path}"
 	fi
 
 	case "$(basename "${src}")" in
@@ -39,6 +47,10 @@ install -d -m 0755 "$(dirname "${RULES}")"
 			echo "ACTION==\"change\", SUBSYSTEM==\"block\", DEVPATH==\"${part_path}\", ENV{ID_CDROM_MEDIA}!=\"1\", ${RUN}" ;;
 	esac
 } > "${RULES}"
+
+rm -f "${FIFO}"
+mkfifo -m 0600 "${FIFO}"
+echo "${watch}" > "${CONF}"
 
 udevadm control --reload
 echo "medium-watch: armed for ${src}"

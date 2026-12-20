@@ -1,0 +1,17 @@
+[Unit]
+Description=I2P Live: force power off if the boot medium is removed and shutdown hangs
+Documentation=file:///usr/local/lib/i2plive/medium-poll
+# medium-watch records which sysfs nodes to watch and creates the FIFO.
+Requires=i2plive-medium-watch.service
+After=i2plive-medium-watch.service memlockd.service
+Wants=memlockd.service
+
+[Service]
+Type=simple
+# "@": argv[0] becomes "@i2plive-medium-poll". systemd-shutdown spares such
+# processes from its final kill, so the forced power off still happens if
+# shutdown hangs on the missing medium.
+ExecStart=@/usr/bin/bash @i2plive-medium-poll /usr/local/lib/i2plive/medium-poll
+
+[Install]
+WantedBy=multi-user.target
