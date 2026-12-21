@@ -133,7 +133,7 @@ pref("browser.crashReports.unsubmittedCheck.autoSubmit2", false, locked);
 // Release builds IGNORE this pref (services-settings/Utils.sys.mjs) unless
 // MOZ_REMOTE_SETTINGS_DEVTOOLS=1 is in the environment; without it Firefox
 // still sent "CONNECT firefox.settings.services.mozilla.com:443" to i2pd on
-// every start (audit B6). /usr/local/bin/i2p-browser and
+// every start. /usr/local/bin/i2p-browser and
 // /etc/environment.d/90-blornaxos.conf set that variable.
 pref("services.settings.server", "data:,#remote-settings-disabled/v1", locked);
 pref("extensions.blocklist.enabled", false, locked);
@@ -187,7 +187,7 @@ pref("media.gmp-widevinecdm.enabled", false, locked);
 pref("media.eme.enabled", false, locked);
 // Widevine is also fetched through Chromium's component updater at
 // update.googleapis.com (browser/app/profile/firefox.js), which the prefs above
-// do not cover (audit B6). Measured: with these two, no request.
+// do not cover. With these two, no request is sent.
 pref("media.gmp-manager.chromium-update-url", "", locked);
 pref("media.gmp-widevinecdm.allow-chromium-update", false, locked);
 pref("media.gmp-manager.updateEnabled", false, locked);
@@ -249,7 +249,7 @@ pref("intl.regional_prefs.use_os_locales", false, locked);
 // Fonts: pages see only a fixed base set, not every installed font.
 pref("layout.css.font-visibility.resistFingerprinting", 1, locked);
 // That base set still differed: GNOME showed 7 fonts (Cantarell, Nimbus,
-// URW...), XFCE 3 (audit B4). Only the DejaVu fonts, which both images ship
+// URW...), XFCE 3. Only the DejaVu fonts, which both images ship
 // (fonts-dejavu in base.list.chroot), are visible now: 3 on both.
 pref("font.system.whitelist", "DejaVu Sans, DejaVu Serif, DejaVu Sans Mono", locked);
 pref("browser.display.use_system_colors", false, locked);

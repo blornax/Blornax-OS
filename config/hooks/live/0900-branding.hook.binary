@@ -21,7 +21,7 @@ THEME=boot/grub/live-theme/theme.txt
 	isolinux/stdmenu.cfg
 
 # Every live boot entry (normal and fail-safe) must carry the privacy flags.
-# Fail the build otherwise (audit B2: fail-safe once had none of them).
+# Fail the build otherwise (fail-safe once had none of them).
 for f in boot/grub/grub.cfg isolinux/live.cfg; do
 	[ -f "${f}" ] || continue
 	grep -E '^[[:space:]]*(linux|append)[[:space:]].*boot=live' "${f}" | while read -r line; do

@@ -47,7 +47,7 @@ GIP="$(t -Y 'ip.src != 10.0.2.2 && ip.src != 10.0.2.3 && !dhcp && ip' -T fields 
 OUT="eth.src == ${GMAC}"
 
 # Reseed and NTP host names i2pd may look up: exact names, not substrings
-# (a substring match passed "evil-ntp-tracker.com"; audit B9). The reseed list
+# (a substring match passed "evil-ntp-tracker.com"). The reseed list
 # is the one built into i2pd 2.56 (strings /usr/bin/i2pd | grep https://);
 # update it when i2pd changes its list. NTP: i2pd's default 0-3.pool.ntp.org.
 OK_DNS='^(coconut\.incognet\.io|i2p\.ghativega\.in|i2p\.novg\.net|i2pseed\.creativecowpat\.net|reseed2\.i2p\.net|reseed\.diva\.exchange|reseed-fr\.i2pd\.xyz|reseed-pl\.i2pd\.xyz|reseed\.i2pgit\.org|reseed\.memcpy\.io|reseed\.onion\.im|reseed\.stormycloud\.org|www2\.mk16\.de|[0-3]\.pool\.ntp\.org)\.?$'

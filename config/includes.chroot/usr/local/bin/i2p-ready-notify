@@ -32,7 +32,7 @@
 set -u
 # The patterns below use [a-z]. In tr_TR.UTF-8 GNU grep's [a-z] does not
 # contain "i", so "established", "failed", ... never matched and "ready" was
-# never announced (audit B5). C.UTF-8 keeps byte order ranges and still lets
+# never announced. C.UTF-8 keeps byte order ranges and still lets
 # notify-send take UTF-8 text.
 export LC_ALL=C.UTF-8
 
