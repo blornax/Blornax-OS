@@ -12,6 +12,14 @@ set -eu
 SDMEM=/usr/bin/sdmem
 DEST=/run/i2plive/memwipe
 
+# Test mode only (scripts/ram-wipe-test.sh): without the staged copy the
+# systemd-shutdown hook does nothing, so no sdmem pass runs.
+if grep -qw 'i2plive.memwipe=off' /proc/cmdline; then
+	rm -rf "${DEST}"
+	echo "memwipe-stage: disabled by i2plive.memwipe=off (test mode)"
+	exit 0
+fi
+
 [ -x "${SDMEM}" ] || { echo "memwipe-stage: ${SDMEM} missing (secure-delete not installed)" >&2; exit 1; }
 
 rm -rf "${DEST}"

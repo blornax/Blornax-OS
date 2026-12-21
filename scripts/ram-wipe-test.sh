@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Measure what the guest's RAM still holds after a BlornaxOS shutdown.
+#
+# The guest's RAM is backed by a file on the host (memory-backend-file,
+# share=on), so when the guest powers off and QEMU exits, the file holds the
+# last state of its memory. The tester types a unique marker into the guest
+# during the session; after shutdown this script counts how often the marker
+# is still in that file.
+#
+#   scripts/ram-wipe-test.sh --group A|B|C [--iso FILE] [--mem MiB] [--csv FILE]
+#
+# Groups (kernel command line added to the normal one):
+#   A  control: no wipe at all       i2plive.memwipe=off init_on_free=0 init_on_alloc=0
+#   B  kernel zeroing only           i2plive.memwipe=off
+#   C  full wipe (the normal system) (nothing added)
+#
+# One run per call; each run appends one line to the CSV file.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+GROUP=""
+ISO=""
+MEM=3072
+CSV="${ROOT}/docs/ram-wipe-results.csv"
+WORK="${HOME}/.cache/blornaxos-ramtest"
+
+die() { echo "ram-wipe-test: error: $*" >&2; exit 1; }
+
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+		-g|--group) GROUP="${2:-}"; shift 2 ;;
+		-i|--iso)   ISO="${2:-}"; shift 2 ;;
+		-m|--mem)   MEM="${2:-}"; shift 2 ;;
+		--csv)      CSV="${2:-}"; shift 2 ;;
+		-h|--help)  sed -n '2,18p' "$0"; exit 0 ;;
+		*) die "unknown argument: $1" ;;
+	esac
+done
+
+case "${GROUP}" in
+	A) EXTRA_CMDLINE="i2plive.memwipe=off init_on_free=0 init_on_alloc=0" ;;
+	B) EXTRA_CMDLINE="i2plive.memwipe=off" ;;
+	C) EXTRA_CMDLINE="" ;;
+	*) die "--group must be A, B or C" ;;
+esac
+[[ "${MEM}" =~ ^[0-9]+$ ]] || die "--mem must be a number of MiB"
+if [[ -z "${ISO}" ]]; then
+	ISO="$(ls -1 "${ROOT}"/out/i2p-live-gnome-*.iso 2>/dev/null | sort | tail -n1 || true)"
+fi
+[[ -r "${ISO}" ]] || die "ISO not found or not readable: ${ISO:-none}"
+command -v osirrox >/dev/null || die "osirrox not found (apt install xorriso)"
+
+# --- kernel, initrd and command line from the ISO ----------------------------
+mkdir -p "${WORK}"
+KDIR="${WORK}/$(basename "${ISO}" .iso)"
+if [[ ! -s "${KDIR}/vmlinuz" ]]; then
+	mkdir -p "${KDIR}"
+	osirrox -indev "${ISO}" -extract /live/vmlinuz "${KDIR}/vmlinuz" \
+		-extract /live/initrd.img "${KDIR}/initrd.img" \
+		-extract /isolinux/live.cfg "${KDIR}/live.cfg" >/dev/null 2>&1
+	chmod u+rw "${KDIR}"/*
+fi
+# First "append" line of the ISO's own boot menu: the normal live entry.
+BASE_CMDLINE="$(awk '$1 == "append" { $1 = ""; sub(/^ /, ""); print; exit }' "${KDIR}/live.cfg")"
+[[ "${BASE_CMDLINE}" == *boot=live* ]] || die "could not read the boot command line from the ISO"
+CMDLINE="${BASE_CMDLINE}${EXTRA_CMDLINE:+ ${EXTRA_CMDLINE}}"
+
+# --- marker ------------------------------------------------------------------
+# Random each run, so a marker can only be found where this session put it.
+MARK="IZ$(od -An -N5 -tx1 /dev/urandom | tr -d ' \n')"
+RAMFILE="${WORK}/guest-ram.img"
+rm -f "${RAMFILE}"
+
+cat <<EOF
+
+=== Group ${GROUP} ===  ISO: $(basename "${ISO}")
+Kernel command line additions: ${EXTRA_CMDLINE:-none}
+
+Your marker for this run:   ${MARK}
+
+In the guest, once the desktop is up:
+  1. Open Text Editor, type the marker, save the file in the home folder,
+     and leave the window open.
+  2. Open the I2P Browser and type the marker into the address bar
+     (press Enter; the page does not need to load).
+  3. Open a terminal and type:  echo ${MARK}
+  4. Shut down from the system menu (normal shutdown).
+
+QEMU closes by itself when the guest has powered off.
+EOF
+read -rp "Press Enter to start the guest... " _
+
+"${ROOT}/scripts/run-qemu.sh" --iso "${ISO}" --mem "${MEM}" -- \
+	-kernel "${KDIR}/vmlinuz" -initrd "${KDIR}/initrd.img" -append "${CMDLINE}" \
+	-object "memory-backend-file,id=ram0,size=${MEM}M,mem-path=${RAMFILE},share=on" \
+	-machine memory-backend=ram0
+
+[[ -s "${RAMFILE}" ]] || die "no RAM file was written"
+
+# --- count ---------------------------------------------------------------------
+# Firefox keeps many strings as UTF-16, so count both encodings.
+N8="$(grep -a -o -F "${MARK}" "${RAMFILE}" | wc -l)"
+N16="$(LC_ALL=C grep -a -o -P "$(printf '%s' "${MARK}" | sed 's/./&\\x00/g')" "${RAMFILE}" | wc -l)"
+rm -f "${RAMFILE}"
+
+[[ -f "${CSV}" ]] || echo "date,group,iso,marker,utf8_count,utf16_count" > "${CSV}"
+echo "$(date -Iseconds),${GROUP},$(basename "${ISO}"),${MARK},${N8},${N16}" >> "${CSV}"
+
+echo
+echo "Marker ${MARK}: found ${N8} times (UTF-8) and ${N16} times (UTF-16)."
+echo "Saved to ${CSV}"

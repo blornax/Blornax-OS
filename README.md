@@ -225,6 +225,27 @@ scripts/pcap-leak-check.sh ~/blornaxos.pcap     # needs tshark
 Not covered by this test: the RAM wipe at shutdown, wipe on USB removal, and
 networks other than QEMU's NAT.
 
+## RAM wipe test
+
+`scripts/ram-wipe-test.sh` backs the guest's RAM with a file, asks you to type
+a random marker into the guest (text file, browser address bar, terminal),
+and after a normal shutdown counts how often the marker is still in that
+file. Three groups, one run per call, results appended to a CSV:
+
+| Group | Kernel command line added | What is wiped |
+|-------|---------------------------|---------------|
+| A | `i2plive.memwipe=off init_on_free=0 init_on_alloc=0` | nothing (control) |
+| B | `i2plive.memwipe=off` | only the kernel's zeroing of freed pages |
+| C | none | everything (the normal system) |
+
+```sh
+scripts/ram-wipe-test.sh --group A      # repeat for B and C, several runs each
+```
+
+`i2plive.memwipe=off` exists only for this test: it turns off `wipe-ram-data`
+and the final `sdmem` pass. It measures the wipe inside a VM, not cold-boot
+remanence in physical DRAM.
+
 ## Support
 
 BlornaxOS is free and stays free. Donations help keep it going:
