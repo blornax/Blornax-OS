@@ -79,7 +79,7 @@ Kernel command line additions: ${EXTRA_CMDLINE:-none}
 Your marker for this run:   ${MARK}
 
 In the guest, once the desktop is up:
-  1. Open Text Editor, type the marker, save the file in the home folder,
+  1. Open Text Editor (GNOME) or Mousepad (XFCE), type the marker, save the file in the home folder,
      and leave the window open.
   2. Open the I2P Browser and type the marker into the address bar
      (press Enter; the page does not need to load).
