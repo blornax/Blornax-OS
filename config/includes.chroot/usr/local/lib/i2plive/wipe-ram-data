@@ -10,17 +10,20 @@
 #   wipe-ram-data           only runs while the system is shutting down
 #   wipe-ram-data --force   run now (emergency path; caller killed sessions)
 set -u
+# Full paths: this also runs after the live medium is gone (see emergency-shutdown).
+PATH=/usr/bin
+export PATH
 
-grep -qw 'boot=live' /proc/cmdline || { echo "wipe-ram-data: not a live system, refusing" >&2; exit 1; }
+/usr/bin/grep -qw 'boot=live' /proc/cmdline || { echo "wipe-ram-data: not a live system, refusing" >&2; exit 1; }
 
 # Test mode only (scripts/ram-wipe-test.sh): measure what RAM keeps without the wipe.
-if grep -qw 'i2plive.memwipe=off' /proc/cmdline; then
+if /usr/bin/grep -qw 'i2plive.memwipe=off' /proc/cmdline; then
 	echo "wipe-ram-data: disabled by i2plive.memwipe=off (test mode)" >&2
 	exit 0
 fi
 
 if [ "${1:-}" != "--force" ]; then
-	state="$(systemctl is-system-running 2>/dev/null || true)"
+	state="$(/usr/bin/systemctl is-system-running 2>/dev/null || true)"
 	if [ "${state}" != "stopping" ]; then
 		echo "wipe-ram-data: system is '${state}', not shutting down; nothing done" >&2
 		exit 0
@@ -36,9 +39,14 @@ for dir in \
 	/etc/NetworkManager/system-connections /var/lib/NetworkManager \
 	/run/log/journal /run/i2plive/dns
 do
-	[ -d "${dir}" ] && find "${dir}" -xdev -mindepth 1 -delete 2>/dev/null
+	[ -d "${dir}" ] && /usr/bin/find "${dir}" -xdev -mindepth 1 -delete 2>/dev/null
 done
 
-sync
-echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
+/usr/bin/sync
+# Not on the emergency path: dropping the dentry/inode caches with the medium
+# gone makes every later exec fail (QEMU test: systemd could not start
+# systemd-shutdown and froze). Deleted tmpfs files free their pages anyway.
+if [ "${1:-}" != "--force" ]; then
+	echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
+fi
 exit 0

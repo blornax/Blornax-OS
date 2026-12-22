@@ -3,18 +3,34 @@
 #
 # Everything used here is pinned in RAM by memlockd (see
 # /etc/memlockd.d/i2plive.cfg), since the squashfs can no longer be read.
-# --force skips the orderly stop of services (which could hang on the
-# missing medium) but systemd-shutdown still kills all processes, unmounts,
-# runs the sdmem hook in /usr/lib/systemd/system-shutdown/ and powers off.
+# The orderly stop of services is skipped (it could hang on the missing
+# medium); systemd-shutdown still kills all processes, unmounts, runs the
+# sdmem hook in /usr/lib/systemd/system-shutdown/ a second time and powers off.
+
+# Full paths and PATH=/usr/bin: with the medium gone, searching other PATH
+# directories needs directory blocks from the squashfs and fails with EIO.
+# The programs themselves are pinned in RAM by memlockd.
+PATH=/usr/bin
+export PATH
 
 echo "i2plive: boot medium removed - emergency wipe and power off" > /dev/kmsg 2>/dev/null
 
 # Stop anything that could still be writing session data.
-systemctl kill --signal=SIGKILL i2pd.service display-manager.service 2>/dev/null
-for pid in $(ps -eo uid=,pid= | mawk '$1 >= 1000 && $1 < 60000 { print $2 }'); do
+/usr/bin/systemctl kill --signal=SIGKILL i2pd.service display-manager.service 2>/dev/null
+for pid in $(/usr/bin/ps -eo uid=,pid= | /usr/bin/mawk '$1 >= 1000 && $1 < 60000 { print $2 }'); do
 	kill -KILL "${pid}" 2>/dev/null
 done
 
 /usr/local/lib/i2plive/wipe-ram-data --force
 
-exec systemctl --force poweroff
+# Power off without starting a new program. wipe-ram-data skips its cache
+# drop on this path, but the medium is gone, so starting anything that is not
+# already pinned is a gamble; kill is a shell builtin. SIGRTMIN+14 asks
+# systemd (PID 1) for an immediate power off, like "systemctl --force
+# poweroff": systemd-shutdown (pinned by memlockd) kills every process and
+# then runs the sdmem hook, when almost all RAM is free. glibc's SIGRTMIN is
+# 34, so that is signal 48.
+#
+# Before this fix (QEMU test): "exec systemctl" failed with "Input/output
+# error", nothing powered off and the 30 s backstop forced it, skipping sdmem.
+kill -48 1

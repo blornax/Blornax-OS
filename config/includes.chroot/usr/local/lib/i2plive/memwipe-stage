@@ -37,4 +37,11 @@ while read -r lib; do
 done
 
 [ -e "${DEST}/ld.so" ] || { echo "memwipe-stage: dynamic loader not found" >&2; exit 1; }
+# /run is mounted noexec, so nothing could start the staged copy: the
+# shutdown hook's [ -x ] test failed and sdmem never ran (found with
+# scripts/ram-wipe-test.sh and a serial console in QEMU). Allow exec on /run.
+# Only root can write to /run itself; users already have exec on /tmp and
+# their home, so this does not give them anything new.
+mount -o remount,exec /run
+
 echo "memwipe-stage: sdmem staged in ${DEST}"

@@ -237,6 +237,7 @@ file. Three groups, one run per call, results appended to a CSV:
 | A | `i2plive.memwipe=off init_on_free=0 init_on_alloc=0` | nothing (control) |
 | B | `i2plive.memwipe=off` | only the kernel's zeroing of freed pages |
 | C | none | everything (the normal system) |
+| D | none | as C, but the virtual USB stick is pulled instead of a shutdown |
 
 ```sh
 scripts/ram-wipe-test.sh --group A      # repeat for B and C, several runs each

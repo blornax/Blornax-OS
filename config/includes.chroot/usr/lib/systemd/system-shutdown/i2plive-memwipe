@@ -14,8 +14,10 @@ D=/run/i2plive/memwipe
 echo "i2plive: wiping memory before ${1:-shutdown}..." > /dev/console 2>/dev/null
 
 # Release clean page cache first so sdmem can claim (and overwrite) it.
-sync
+/usr/bin/sync
 echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
 
-# -f: no /dev/urandom (fast)  -l -l: a single random pass (fast enough for shutdown)
+# sdmem fills all free memory, so the OOM killer ends it: make it the first
+# choice. -f: no /dev/urandom (fast)  -l -l: a single random pass.
+echo 1000 > /proc/self/oom_score_adj 2>/dev/null
 exec "${D}/ld.so" --library-path "${D}" "${D}/sdmem" -f -l -l
