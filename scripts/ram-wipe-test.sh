@@ -90,10 +90,12 @@ QEMU closes by itself when the guest has powered off.
 EOF
 read -rp "Press Enter to start the guest... " _
 
+QEMU_RC=0
 "${ROOT}/scripts/run-qemu.sh" --iso "${ISO}" --mem "${MEM}" -- \
 	-kernel "${KDIR}/vmlinuz" -initrd "${KDIR}/initrd.img" -append "${CMDLINE}" \
 	-object "memory-backend-file,id=ram0,size=${MEM}M,mem-path=${RAMFILE},share=on" \
-	-machine memory-backend=ram0
+	-machine memory-backend=ram0 || QEMU_RC=$?
+(( QEMU_RC == 0 )) || echo "ram-wipe-test: warning: QEMU exited with status ${QEMU_RC}; was the window closed instead of a normal shutdown?" >&2
 
 [[ -s "${RAMFILE}" ]] || die "no RAM file was written"
 
@@ -103,8 +105,8 @@ N8="$(grep -a -o -F "${MARK}" "${RAMFILE}" | wc -l)"
 N16="$(LC_ALL=C grep -a -o -P "$(printf '%s' "${MARK}" | sed 's/./&\\x00/g')" "${RAMFILE}" | wc -l)"
 rm -f "${RAMFILE}"
 
-[[ -f "${CSV}" ]] || echo "date,group,iso,marker,utf8_count,utf16_count" > "${CSV}"
-echo "$(date -Iseconds),${GROUP},$(basename "${ISO}"),${MARK},${N8},${N16}" >> "${CSV}"
+[[ -f "${CSV}" ]] || echo "date,group,iso,marker,utf8_count,utf16_count,qemu_status" > "${CSV}"
+echo "$(date -Iseconds),${GROUP},$(basename "${ISO}"),${MARK},${N8},${N16},${QEMU_RC}" >> "${CSV}"
 
 echo
 echo "Marker ${MARK}: found ${N8} times (UTF-8) and ${N16} times (UTF-16)."
