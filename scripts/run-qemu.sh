@@ -151,7 +151,9 @@ case "${DISPLAY_BE}" in
 	*)    die "unsupported --display '${DISPLAY_BE}' (choose: gtk sdl none)" ;;
 esac
 case "${VGA}" in
-	std)    VIDEO=(-vga std -global "VGA.xres=${XRES}" -global "VGA.yres=${YRES}") ;;
+	# 64 MB video memory: with the default 16 MB two 1920x1080 frames do not
+	# fit, so the desktop could draw the first one and then not update.
+	std)    VIDEO=(-vga std -global "VGA.vgamem_mb=64" -global "VGA.xres=${XRES}" -global "VGA.yres=${YRES}") ;;
 	virtio) VIDEO=(-vga virtio -global "virtio-vga.xres=${XRES}" -global "virtio-vga.yres=${YRES}") ;;
 	*)      die "unsupported --vga '${VGA}' (choose: std virtio)" ;;
 esac
