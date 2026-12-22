@@ -13,6 +13,9 @@
 #   A  control: no wipe at all       i2plive.memwipe=off init_on_free=0 init_on_alloc=0
 #   B  kernel zeroing only           i2plive.memwipe=off
 #   C  full wipe (the normal system) (nothing added)
+#   D  like C, but the USB stick is pulled instead of a normal shutdown
+#      (the ISO is attached as a removable USB disk; press Enter in this
+#      terminal to pull it)
 #
 # One run per call; each run appends one line to the CSV file.
 set -euo pipefail
@@ -40,8 +43,8 @@ done
 case "${GROUP}" in
 	A) EXTRA_CMDLINE="i2plive.memwipe=off init_on_free=0 init_on_alloc=0" ;;
 	B) EXTRA_CMDLINE="i2plive.memwipe=off" ;;
-	C) EXTRA_CMDLINE="" ;;
-	*) die "--group must be A, B or C" ;;
+	C|D) EXTRA_CMDLINE="" ;;
+	*) die "--group must be A, B, C or D" ;;
 esac
 [[ "${MEM}" =~ ^[0-9]+$ ]] || die "--mem must be a number of MiB"
 if [[ -z "${ISO}" ]]; then
@@ -84,17 +87,50 @@ In the guest, once the desktop is up:
   2. Open the I2P Browser and type the marker into the address bar
      (press Enter; the page does not need to load).
   3. Open a terminal and type:  echo ${MARK}
+EOF
+if [[ "${GROUP}" == D ]]; then
+	cat <<EOF
+  4. Do NOT shut down. Come back to THIS terminal and press Enter:
+     that pulls the USB stick out of the guest.
+
+QEMU closes by itself when the guest has powered off (normally within ~40 s).
+EOF
+else
+	cat <<EOF
   4. Shut down from the system menu (normal shutdown).
 
 QEMU closes by itself when the guest has powered off.
 EOF
+fi
 read -rp "Press Enter to start the guest... " _
 
 QEMU_RC=0
-"${ROOT}/scripts/run-qemu.sh" --iso "${ISO}" --mem "${MEM}" -- \
-	-kernel "${KDIR}/vmlinuz" -initrd "${KDIR}/initrd.img" -append "${CMDLINE}" \
-	-object "memory-backend-file,id=ram0,size=${MEM}M,mem-path=${RAMFILE},share=on" \
-	-machine memory-backend=ram0 || QEMU_RC=$?
+PULL_S=""
+QARGS=(--iso "${ISO}" --mem "${MEM}")
+QEXTRA=(-kernel "${KDIR}/vmlinuz" -initrd "${KDIR}/initrd.img" -append "${CMDLINE}"
+	-object "memory-backend-file,id=ram0,size=${MEM}M,mem-path=${RAMFILE},share=on"
+	-machine memory-backend=ram0)
+if [[ "${GROUP}" == D ]]; then
+	MON="${WORK}/monitor.sock"
+	rm -f "${MON}"
+	"${ROOT}/scripts/run-qemu.sh" "${QARGS[@]}" --usb -- "${QEXTRA[@]}" \
+		-monitor "unix:${MON},server=on,wait=off" &
+	QPID=$!
+	echo
+	read -rp "When the marker is typed in all three places, press Enter to PULL THE USB STICK... " _
+	python3 -I -c 'import socket,sys,time
+s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); time.sleep(0.3)
+s.sendall(b"device_del stick\n"); time.sleep(0.5); s.close()' "${MON}" \
+		|| echo "ram-wipe-test: warning: could not reach the QEMU monitor" >&2
+	T0=${SECONDS}
+	echo "USB stick pulled; waiting for the guest to power off..."
+	wait "${QPID}" || QEMU_RC=$?
+	PULL_S=$(( SECONDS - T0 ))
+	echo "Guest powered off ${PULL_S} s after the pull."
+	rm -f "${MON}"
+else
+	"${ROOT}/scripts/run-qemu.sh" "${QARGS[@]}" -- "${QEXTRA[@]}" || QEMU_RC=$?
+fi
 (( QEMU_RC == 0 )) || echo "ram-wipe-test: warning: QEMU exited with status ${QEMU_RC}; was the window closed instead of a normal shutdown?" >&2
 
 [[ -s "${RAMFILE}" ]] || die "no RAM file was written"
@@ -106,8 +142,8 @@ N8="$( { grep -a -o -F "${MARK}" "${RAMFILE}" || true; } | wc -l)"
 N16="$( { LC_ALL=C grep -a -o -P "$(printf '%s' "${MARK}" | sed 's/./&\\x00/g')" "${RAMFILE}" || true; } | wc -l)"
 rm -f "${RAMFILE}"
 
-[[ -f "${CSV}" ]] || echo "date,group,iso,marker,utf8_count,utf16_count,qemu_status" > "${CSV}"
-echo "$(date -Iseconds),${GROUP},$(basename "${ISO}"),${MARK},${N8},${N16},${QEMU_RC}" >> "${CSV}"
+[[ -f "${CSV}" ]] || echo "date,group,iso,marker,utf8_count,utf16_count,qemu_status,pull_to_off_s" > "${CSV}"
+echo "$(date -Iseconds),${GROUP},$(basename "${ISO}"),${MARK},${N8},${N16},${QEMU_RC},${PULL_S}" >> "${CSV}"
 
 echo
 echo "Marker ${MARK}: found ${N8} times (UTF-8) and ${N16} times (UTF-16)."

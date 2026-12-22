@@ -34,6 +34,7 @@ VGA=std
 PASST_TIMEOUT=10
 RES=1280x800
 VERIFY=0
+USB=0
 DRY_RUN=0
 EXTRA=()
 
@@ -52,6 +53,9 @@ Usage: $0 [options] [-- extra qemu args]
       --vga std|virtio      Emulated graphics card (default: ${VGA})
       --res WxH             Guest's preferred screen size (default: ${RES})
       --passt-timeout SEC   How long to wait for passt's socket (default: ${PASST_TIMEOUT})
+      --usb                 Attach the ISO as a removable USB stick (QOM id "stick")
+                            instead of a CD; remove it with the monitor command
+                            "device_del stick" to test the emergency shutdown
       --verify              Check the ISO against its .sha256 before booting
       --dry-run             Print the QEMU command and exit
   -h, --help                Show this help
@@ -86,6 +90,7 @@ while [[ $# -gt 0 ]]; do
 		--passt-timeout) [[ $# -ge 2 ]] || die "$1 needs an argument"; PASST_TIMEOUT="$2"; shift 2 ;;
 		--res)        [[ $# -ge 2 ]] || die "$1 needs an argument"; RES="$2"; shift 2 ;;
 		--res=*)      RES="${1#*=}"; shift ;;
+		--usb)        USB=1; shift ;;
 		--verify)     VERIFY=1; shift ;;
 		--dry-run)    DRY_RUN=1; shift ;;
 		-h|--help)    usage; exit 0 ;;
@@ -268,6 +273,14 @@ esac
 CD_BOOTINDEX=",bootindex=0"
 for a in "${EXTRA[@]}"; do [[ "${a}" == -kernel ]] && CD_BOOTINDEX=""; done
 
+if (( USB )); then
+	MEDIUM=(-drive "file=${ISO},format=raw,readonly=on,if=none,id=usbdisk"
+	        -device "usb-storage,drive=usbdisk,id=stick,removable=on${CD_BOOTINDEX}")
+else
+	MEDIUM=(-drive "file=${ISO},media=cdrom,readonly=on,if=none,id=cd0"
+	        -device "ide-cd,drive=cd0${CD_BOOTINDEX}")
+fi
+
 CMD=(
 	"${QEMU}"
 	-name "i2p-live (${NET})"
@@ -283,8 +296,7 @@ CMD=(
 	"${NETDEV[@]}"
 	-device "virtio-net-pci,netdev=n0,mac=${MAC}"
 	"${FWCFG[@]}"
-	-drive "file=${ISO},media=cdrom,readonly=on,if=none,id=cd0"
-	-device "ide-cd,drive=cd0${CD_BOOTINDEX}"
+	"${MEDIUM[@]}"
 	"${EXTRA[@]}"
 )
 
