@@ -263,6 +263,11 @@ case "${NET}" in
 		;;
 esac
 
+# With -kernel (direct kernel boot, used by ram-wipe-test.sh) QEMU's own boot
+# ROM takes bootindex 0, so the CD must not claim it too.
+CD_BOOTINDEX=",bootindex=0"
+for a in "${EXTRA[@]}"; do [[ "${a}" == -kernel ]] && CD_BOOTINDEX=""; done
+
 CMD=(
 	"${QEMU}"
 	-name "i2p-live (${NET})"
@@ -279,7 +284,7 @@ CMD=(
 	-device "virtio-net-pci,netdev=n0,mac=${MAC}"
 	"${FWCFG[@]}"
 	-drive "file=${ISO},media=cdrom,readonly=on,if=none,id=cd0"
-	-device ide-cd,drive=cd0,bootindex=0
+	-device "ide-cd,drive=cd0${CD_BOOTINDEX}"
 	"${EXTRA[@]}"
 )
 
