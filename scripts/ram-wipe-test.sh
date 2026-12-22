@@ -90,8 +90,8 @@ In the guest, once the desktop is up:
 EOF
 if [[ "${GROUP}" == D ]]; then
 	cat <<EOF
-  4. Do NOT shut down. Click "Pull the USB stick" in the dialog on your
-     desktop (or press Enter in this terminal if no dialog appears).
+  4. Do NOT shut down. In the dialog on your desktop, type the marker and
+     click OK: that pulls the USB stick (no dialog: press Enter here).
 
 QEMU closes by itself when the guest has powered off (normally within ~40 s).
 EOF
@@ -120,10 +120,14 @@ if [[ "${GROUP}" == D ]]; then
 	# A dialog on the host desktop: easier to find than this terminal while the
 	# guest window has the focus. Without zenity, fall back to the terminal.
 	if command -v zenity >/dev/null && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+		# The tester must type the marker: a stray Enter (e.g. at the guest's
+		# boot prompt) can never pull the stick by accident.
 		echo "A dialog \"Pull the USB stick\" is open on your desktop."
-		until zenity --question --title "BlornaxOS RAM test (group D)" \
-			--text "Type the marker ${MARK} in all three places first.\n\nThen click: Pull the USB stick" \
-			--ok-label "Pull the USB stick" --cancel-label "Not yet" 2>/dev/null; do
+		while :; do
+			ans="$(zenity --entry --title "BlornaxOS RAM test (group D)" \
+				--text "First type the marker in the guest (editor, browser, console).\n\nThen type the marker here and click OK to pull the USB stick:" \
+				2>/dev/null || true)"
+			[[ "${ans// /}" == "${MARK}" ]] && break
 			sleep 1
 		done
 	else
