@@ -170,7 +170,9 @@ regenerated files.
   can tell the levels apart, so most people should stay on one.
   `file:///usr/share/blornaxos/fingerprint.html` is a local self-test: the
   same "stable hash" on two machines means those properties do not tell
-  them apart.
+  them apart. Known issue: letterboxing can start late. On GNOME at 1280x800
+  the self-test read the exact window size on first load and in a new tab,
+  and the rounded size after a reload; not yet measured for network sites.
 - **Readiness:** a notification says when the HTTP proxy has established
   inbound + outbound tunnels (confirmed on two polls), and "connection lost"
   only after 2 minutes with no usable tunnel (expiring and once-failed-test
@@ -230,7 +232,7 @@ networks other than QEMU's NAT.
 `scripts/ram-wipe-test.sh` backs the guest's RAM with a file, asks you to type
 a random marker into the guest (text file, browser address bar, terminal),
 and after a normal shutdown counts how often the marker is still in that
-file. Three groups, one run per call, results appended to a CSV:
+file. Four groups, one run per call, results appended to a CSV:
 
 | Group | Kernel command line added | What is wiped |
 |-------|---------------------------|---------------|
@@ -240,8 +242,19 @@ file. Three groups, one run per call, results appended to a CSV:
 | D | none | as C, but the virtual USB stick is pulled instead of a shutdown |
 
 ```sh
-scripts/ram-wipe-test.sh --group A      # repeat for B and C, several runs each
+scripts/ram-wipe-test.sh --group A      # repeat for B, C and D, several runs each
 ```
+
+Copies of the marker found (UTF-8), three runs each, GNOME, December 2026:
+
+| Group | Before the fix | v1.2.0 |
+|---|---|---|
+| A | 158, 158, 165 | not repeated |
+| B | 0, 17, 17 | not repeated |
+| C | 0, 0, 0 | 0, 0, 0 |
+| D | 0, 1, 0 | 0, 0, 0 |
+
+Before the fix the final `sdmem` pass never ran (`/run` was mounted `noexec`).
 
 `i2plive.memwipe=off` exists only for this test: it turns off `wipe-ram-data`
 and the final `sdmem` pass. It measures the wipe inside a VM, not cold-boot
