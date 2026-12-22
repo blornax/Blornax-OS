@@ -101,8 +101,9 @@ QEMU_RC=0
 
 # --- count ---------------------------------------------------------------------
 # Firefox keeps many strings as UTF-16, so count both encodings.
-N8="$(grep -a -o -F "${MARK}" "${RAMFILE}" | wc -l)"
-N16="$(LC_ALL=C grep -a -o -P "$(printf '%s' "${MARK}" | sed 's/./&\\x00/g')" "${RAMFILE}" | wc -l)"
+# grep exits 1 when it finds nothing; with pipefail that must not end the script.
+N8="$( { grep -a -o -F "${MARK}" "${RAMFILE}" || true; } | wc -l)"
+N16="$( { LC_ALL=C grep -a -o -P "$(printf '%s' "${MARK}" | sed 's/./&\\x00/g')" "${RAMFILE}" || true; } | wc -l)"
 rm -f "${RAMFILE}"
 
 [[ -f "${CSV}" ]] || echo "date,group,iso,marker,utf8_count,utf16_count,qemu_status" > "${CSV}"
