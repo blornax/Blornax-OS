@@ -54,13 +54,39 @@ cat SHA256SUMS
 fi
 cd "${DEST}"
 
-FILES=(blornaxos-gnome-amd64.iso blornaxos-gnome-amd64.iso.sha256
-       blornaxos-xfce-amd64.iso blornaxos-xfce-amd64.iso.sha256 SHA256SUMS SHA256SUMS.asc)
 NOTES=()
 [[ -f RELEASE-NOTES.md ]] && NOTES=(--notes-file RELEASE-NOTES.md) || NOTES=(--notes "BlornaxOS ${VER}")
 
 if (( PUBLISH )); then
-	"${GH}" release create "${VER}" -R "${REPO}" --title "BlornaxOS ${VER}" "${NOTES[@]}" "${FILES[@]}"
+	# Upload to a draft, one file at a time: two ISOs in parallel on a slow
+	# line made GitHub drop one ("408 Upload body timed out"), and gh then
+	# deleted the whole draft. A rerun keeps the draft and the finished files.
+	# The release goes public only when every file is there and its SHA-256,
+	# as computed by GitHub, matches the local one.
+	state="$("${GH}" release view "${VER}" -R "${REPO}" --json isDraft --jq .isDraft 2>/dev/null || echo none)"
+	case "${state}" in
+		true)  echo "continuing the existing draft" ;;
+		false) echo "${VER} is already published" >&2; exit 1 ;;
+		*)     "${GH}" release create "${VER}" -R "${REPO}" --draft --title "BlornaxOS ${VER}" "${NOTES[@]}" ;;
+	esac
+	uploaded() {
+		local want have
+		want="sha256:$(sha256sum "$1" | cut -d' ' -f1)"
+		have="$("${GH}" api "repos/${REPO}/releases" --jq ".[] | select(.tag_name==\"${VER}\") | .assets[] | select(.name==\"$1\" and .state==\"uploaded\") | .digest")" || return 1
+		[[ "${have}" == "${want}" ]]
+	}
+	for f in SHA256SUMS SHA256SUMS.asc ./*.sha256 blornaxos-xfce-amd64.iso blornaxos-gnome-amd64.iso; do
+		f="${f#./}"
+		for try in 1 2 3 4 5; do
+			uploaded "${f}" && { echo "ok: ${f}"; continue 2; }
+			echo "uploading ${f} (try ${try}, $(date +%H:%M))"
+			"${GH}" release upload "${VER}" -R "${REPO}" --clobber "${f}" || sleep 20
+		done
+		uploaded "${f}" || { echo "upload of ${f} failed; run the same command again to continue" >&2; exit 1; }
+		echo "ok: ${f}"
+	done
+	"${GH}" release edit "${VER}" -R "${REPO}" --draft=false --latest
+	echo "published: ${VER}"
 else
 	echo
 	echo "Staged in ${DEST}. To publish:"
