@@ -90,8 +90,8 @@ In the guest, once the desktop is up:
 EOF
 if [[ "${GROUP}" == D ]]; then
 	cat <<EOF
-  4. Do NOT shut down. Come back to THIS terminal and press Enter:
-     that pulls the USB stick out of the guest.
+  4. Do NOT shut down. Click "Pull the USB stick" in the dialog on your
+     desktop (or press Enter in this terminal if no dialog appears).
 
 QEMU closes by itself when the guest has powered off (normally within ~40 s).
 EOF
@@ -117,7 +117,18 @@ if [[ "${GROUP}" == D ]]; then
 		-monitor "unix:${MON},server=on,wait=off" &
 	QPID=$!
 	echo
-	read -rp "When the marker is typed in all three places, press Enter to PULL THE USB STICK... " _
+	# A dialog on the host desktop: easier to find than this terminal while the
+	# guest window has the focus. Without zenity, fall back to the terminal.
+	if command -v zenity >/dev/null && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+		echo "A dialog \"Pull the USB stick\" is open on your desktop."
+		until zenity --question --title "BlornaxOS RAM test (group D)" \
+			--text "Type the marker ${MARK} in all three places first.\n\nThen click: Pull the USB stick" \
+			--ok-label "Pull the USB stick" --cancel-label "Not yet" 2>/dev/null; do
+			sleep 1
+		done
+	else
+		read -rp "When the marker is typed in all three places, press Enter to PULL THE USB STICK... " _ < /dev/tty
+	fi
 	python3 -I -c 'import socket,sys,time
 s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); time.sleep(0.3)
 s.sendall(b"device_del stick\n"); time.sleep(0.5); s.close()' "${MON}" \
