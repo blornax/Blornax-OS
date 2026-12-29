@@ -8,6 +8,14 @@ chmod 0755 /usr/local/lib/i2plive/reseed-watch
 systemctl enable i2plive-reseed-watch.service
 systemctl enable NetworkManager.service
 
+# Optional language and keyboard layout, asked at boot before the admin
+# password prompt so the chosen keyboard layout applies there too.
+chmod 0755 /usr/local/lib/i2plive/locale-setup
+for tool in systemd-ask-password locale-gen setupcon udevadm; do
+	command -v "${tool}" >/dev/null || { echo "0100-services: ${tool} missing" >&2; exit 1; }
+done
+systemctl enable blornaxos-locale-setup.service
+
 # Optional administration password, asked at boot (the image boots "noroot").
 # Fail the build if a tool it needs is missing: without it there would be no
 # way to administer the system, and no error until someone tried.

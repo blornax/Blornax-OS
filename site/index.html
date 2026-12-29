@@ -148,8 +148,10 @@
 <section id="new" class="alt">
   <div class="wrap">
     <h2>What's new</h2>
-    <p class="sub">All of these are in v1.2.0, the current download. If you use an older version, please update: its final memory wipe did not run.</p>
+    <p class="sub">All of these are in v1.3.0, the current download. If you use v1.1.0 or older, please update: its final memory wipe did not run.</p>
     <div class="grid">
+      <div class="card"><div class="icon g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div><h3>Language &amp; keyboard at boot</h3><p>Before the administrator password prompt, the boot console asks for an optional language (<code>en</code>/<code>tr</code>/<code>es</code>) and keyboard layout (<code>us</code>/<code>tr</code>/<code>tr-f</code>/<code>es</code>). Press Enter to keep the default; the chosen layout applies to the password prompt too.</p></div>
+      <div class="card"><div class="icon g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 10h8M8 14h5"/></svg></div><h3>Extra tools &amp; language packs</h3><p>Turkish and Spanish language packs plus tools such as <code>metadata-cleaner</code>, <code>bleachbit</code>, <code>cryptsetup</code>, <code>gnupg</code>, <code>macchanger</code>, <code>wireshark</code>, <code>nmap</code>, <code>curl</code>, <code>qbittorrent</code>, <code>mpv</code>, <code>flameshot</code> and <code>htop</code> are now included, alongside the optional <code>--debian-installer live</code> menu.</p></div>
       <div class="card"><div class="icon g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12" rx="2"/><path d="M8 10h8M8 14h5"/></svg></div><h3>The final RAM wipe now runs</h3><p>In v1.1.0 and earlier the last <code>sdmem</code> pass never started, because its copy sat in a directory where programs may not run. Deleting session files and zeroing freed memory did work. Now all three do.</p></div>
       <div class="card"><div class="icon g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 2v6M15 2v6M7 8h10v4a5 5 0 0 1-10 0V8ZM12 17v5"/></svg></div><h3>Pulling the stick powers off properly</h3><p>The normal power off used to fail once the stick was gone, and a 30-second backstop had to force it. It now completes by itself and wipes memory; the backstop is still there.</p></div>
       <div class="card"><div class="icon g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><h3>Administrator password at boot</h3><p>The system asks for an optional administrator password. Skip it and nobody can get administrator rights in that session, not even a program running as you, so nothing can switch off the firewall.</p></div>
@@ -293,14 +295,15 @@
       <p class="cap" style="margin-top:12px">Everything that left the machine was DHCP or the I2P router: DNS only for reseed and time-server names, HTTPS only to reseed servers, time sync, and encrypted connections to 213 I2P peers. No plain HTTP, no IPv6, no mDNS/LLMNR; the MAC address was random and DHCP sent no host name.</p>
     </div>
     <div class="result" style="margin-top:34px">
-      <h3>Two more captures, December 2026</h3>
-      <p class="cap">The GNOME image was booted on a home line behind CGNAT (QEMU with passt) and its traffic recorded, once before and once after the browser and AppArmor changes. Each capture was checked with <code>scripts/pcap-leak-check.sh</code>.</p>
+      <h3>Three more captures, December 2026</h3>
+      <p class="cap">The GNOME image was booted on a home line behind CGNAT (QEMU with passt) and its traffic recorded across three sessions: before the browser/AppArmor changes, after them, and after adding the new tools. Each capture was checked with <code>scripts/pcap-leak-check.sh</code>.</p>
       <table>
         <tr><th>Image</th><th class="num">Length</th><th class="num">Packets</th><th class="num">Leaks</th></tr>
-        <tr><td>Before the changes</td><td class="num">41 min</td><td class="num">32,287</td><td class="num">0</td></tr>
+        <tr><td>Before the browser/AppArmor changes</td><td class="num">41 min</td><td class="num">32,287</td><td class="num">0</td></tr>
         <tr><td>With fingerprinting defences and AppArmor</td><td class="num">21 min</td><td class="num">18,285</td><td class="num">0</td></tr>
+        <tr><td>With new tools (<code>curl</code>, <code>nmap</code>, <code>nc</code>, <code>qBittorrent</code>…)</td><td class="num">22 min</td><td class="num">18,330</td><td class="num">0</td></tr>
       </table>
-      <p class="cap" style="margin-top:12px">In both sessions <code>http://example.com</code> gave "Outproxy failure" and nothing for it appeared on the wire; .i2p sites opened, and only sites that were offline answered "Host is down". In the second session the system log showed no AppArmor denials. The MAC address was <code>4e:be:f1:22:fc:75</code> on the first boot and <code>de:95:7a:a4:34:f8</code> on the second.</p>
+      <p class="cap" style="margin-top:12px">On the first boot <code>reg.i2p</code> and <code>notbob.i2p</code> opened while other sites answered "Host is down"; on the second boot all online .i2p sites opened; on the third boot <code>tracker2.postman.i2p</code> opened while direct probes (<code>ping</code>, <code>curl</code>, <code>getent</code>, <code>dig</code>, <code>nmap</code>, <code>nc</code>) and <code>qBittorrent</code> (DHT: 0 nodes, 0 B/s) sent 0 leak packets. In the second session the system log showed no AppArmor denials. The MAC address was <code>4e:be:f1:22:fc:75</code>, <code>de:95:7a:a4:34:f8</code> and <code>de:63:5d:b6:1e:b6</code> across the three boots.</p>
     </div>
     <div class="result" style="margin-top:34px">
       <h3>What stays in RAM after shutdown</h3>
@@ -333,7 +336,7 @@
       </ol>
       <div class="downloads">
         <div class="dl">
-          <div class="dl-head"><h3>GNOME</h3><span class="cap">1.5 GB · 64-bit</span></div>
+          <div class="dl-head"><h3>GNOME</h3><span class="cap">2.2 GB · 64-bit</span></div>
           <p>Full, modern desktop. Recommended for most computers.</p>
           <div class="btns">
             <a class="btn primary" href="https://github.com/blornax/Blornax-OS/releases/latest/download/blornaxos-gnome-amd64.iso">Download ISO</a>

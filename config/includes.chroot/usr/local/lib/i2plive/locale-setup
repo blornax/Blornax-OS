@@ -1,0 +1,202 @@
+#!/bin/sh
+# Boot-time question: optional language (en/tr/es) and keyboard layout
+# (us/tr/tr-f/es) for this session. Run by blornaxos-locale-setup.service,
+# after live-config and before blornaxos-admin-password.service and the login
+# screen.
+#
+#   Enter (empty)  keep the image's default (as set by the boot line / config).
+#   a choice       update the session locale (/etc/locale.conf + systemd env)
+#                  and/or keyboard layout (/etc/default/keyboard, console and
+#                  input devices) in RAM for this session only.
+#
+# Runs before the admin password prompt so that the chosen keyboard layout is
+# already active when the user types the optional root password.
+export LC_ALL=C
+set -u
+
+ASK="systemd-ask-password --timeout=0 --emoji=no --echo=yes"
+LOCALE_CONF=/etc/locale.conf
+DEFAULT_LOCALE=/etc/default/locale
+LOCALE_GEN=/etc/locale.gen
+KBD_FILE=/etc/default/keyboard
+
+say() { echo "blornaxos-locale: $*"; }
+
+read_kv() {
+	[ -r "$1" ] || return 0
+	awk -F= -v k="$2" '
+		$1 == k {
+			v = substr($0, index($0, "=") + 1)
+			gsub(/^[[:space:]"]+|[[:space:]"]+$/, "", v)
+			print v
+			exit
+		}' "$1"
+}
+
+set_kv() {
+	local file="$1" key="$2" val="$3"
+	if grep -qE "^${key}=" "${file}"; then
+		sed -i "s|^${key}=.*|${key}=\"${val}\"|" "${file}"
+	else
+		printf '%s="%s"\n' "${key}" "${val}" >> "${file}"
+	fi
+}
+
+resolve_locale() {
+	local lower
+	lower="$(printf '%s' "$1" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | tr '[:upper:]' '[:lower:]')"
+	case "${lower}" in
+		1|en|en_us|en-us|en_us.utf-8|en_us.utf8|english) echo "en_US.UTF-8" ;;
+		2|tr|tr_tr|tr-tr|tr_tr.utf-8|tr_tr.utf8|turkish|turkce) echo "tr_TR.UTF-8" ;;
+		3|es|es_es|es-es|es_es.utf-8|es_es.utf8|spanish|espanol|ispanyolca) echo "es_ES.UTF-8" ;;
+		*) return 1 ;;
+	esac
+}
+
+locale_is_generated() {
+	local norm
+	norm="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed 's/utf-8/utf8/')"
+	locale -a 2>/dev/null | tr '[:upper:]' '[:lower:]' | sed 's/utf-8/utf8/' | grep -qxF "${norm}"
+}
+
+apply_locale() {
+	local loc="$1" cur="$2" tmp loc_re
+	if [ "${loc}" = "${cur}" ]; then
+		say "keeping language: ${cur}."
+		return 0
+	fi
+	if ! locale_is_generated "${loc}"; then
+		loc_re="$(printf '%s' "${loc}" | sed 's/\./\\./g')"
+		if [ ! -r "${LOCALE_GEN}" ] || ! grep -qE "^#?[[:space:]]*${loc_re}[[:space:]]+UTF-8[[:space:]]*$" "${LOCALE_GEN}"; then
+			say "locale '${loc}' is not available; keeping ${cur}."
+			return 1
+		fi
+		say "generating locale ${loc}..."
+		sed -i -E "s|^#?[[:space:]]*(${loc_re}[[:space:]]+UTF-8)[[:space:]]*$|\1|" "${LOCALE_GEN}"
+		if ! locale-gen --keep-existing >/dev/null 2>&1 || ! locale_is_generated "${loc}"; then
+			say "failed to generate '${loc}'; keeping ${cur}."
+			return 1
+		fi
+	fi
+
+	tmp="$(mktemp "${LOCALE_CONF}.XXXXXX")"
+	printf 'LANG=%s\n' "${loc}" > "${tmp}"
+	chmod 0644 "${tmp}"
+	mv -f "${tmp}" "${LOCALE_CONF}"
+	if [ -e "${DEFAULT_LOCALE}" ] && [ ! -L "${DEFAULT_LOCALE}" ]; then
+		printf 'LANG=%s\n' "${loc}" > "${DEFAULT_LOCALE}"
+	fi
+	if command -v systemctl >/dev/null 2>&1; then
+		systemctl set-environment "LANG=${loc}" >/dev/null 2>&1 || true
+	fi
+	say "language set to ${loc}."
+	return 0
+}
+
+# Prints "<layout> <variant>" (variant may be empty).
+resolve_keyboard() {
+	local lower
+	lower="$(printf '%s' "$1" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | tr '[:upper:]' '[:lower:]')"
+	case "${lower}" in
+		1|us|en)       echo "us " ;;
+		2|tr|tr-q|trq|tr:q) echo "tr " ;;
+		3|tr-f|trf|tr:f)    echo "tr f" ;;
+		4|es)          echo "es " ;;
+		*) return 1 ;;
+	esac
+}
+
+apply_keyboard() {
+	local layout="$1" variant="$2" cur_layout="$3" cur_variant="$4" label cfg
+	if [ "${layout}" = "${cur_layout}" ] && [ "${variant}" = "${cur_variant}" ]; then
+		label="${cur_layout}${cur_variant:+:${cur_variant}}"
+		say "keeping keyboard layout: ${label}."
+		return 0
+	fi
+	if [ ! -f "${KBD_FILE}" ]; then
+		cat > "${KBD_FILE}" <<-EOF
+			XKBMODEL="pc105"
+			XKBLAYOUT="${layout}"
+			XKBVARIANT="${variant}"
+			XKBOPTIONS=""
+			BACKSPACE="guess"
+		EOF
+	else
+		set_kv "${KBD_FILE}" XKBLAYOUT "${layout}"
+		set_kv "${KBD_FILE}" XKBVARIANT "${variant}"
+	fi
+	if command -v debconf-set-selections >/dev/null 2>&1; then
+		cfg="$(mktemp /tmp/blornaxos-kbd.XXXXXX)"
+		{
+			echo "keyboard-configuration keyboard-configuration/layoutcode select ${layout}"
+			echo "keyboard-configuration keyboard-configuration/variantcode select ${variant}"
+		} > "${cfg}"
+		debconf-set-selections < "${cfg}" >/dev/null 2>&1 || true
+		rm -f "${cfg}"
+	fi
+	if command -v setupcon >/dev/null 2>&1; then
+		setupcon -k >/dev/null 2>&1 || true
+	fi
+	if command -v udevadm >/dev/null 2>&1; then
+		udevadm trigger --subsystem-match=input --action=change >/dev/null 2>&1 || true
+	fi
+	label="${layout}${variant:+:${variant}}"
+	say "keyboard layout set to ${label}."
+	return 0
+}
+
+# --- 1. Language (en / tr / es) -----------------------------------------------
+cur_lang="$(read_kv "${LOCALE_CONF}" LANG)"
+[ -n "${cur_lang}" ] || cur_lang="$(read_kv "${DEFAULT_LOCALE}" LANG)"
+[ -n "${cur_lang}" ] || cur_lang="en_US.UTF-8"
+
+tries=0
+while :; do
+	ans="$(${ASK} "BlornaxOS: language [en/tr/es], Enter to keep (${cur_lang}):")" || ans=""
+	if [ -z "${ans}" ]; then
+		say "keeping language: ${cur_lang}."
+		break
+	fi
+	if chosen_lang="$(resolve_locale "${ans}")" && apply_locale "${chosen_lang}" "${cur_lang}"; then
+		break
+	fi
+	tries=$((tries + 1))
+	if [ "${tries}" -ge 3 ]; then
+		say "invalid language 3 times; keeping ${cur_lang}."
+		break
+	fi
+	say "choose en, tr, or es (or press Enter to keep ${cur_lang})."
+done
+
+# --- 2. Keyboard layout (us / tr / tr-f / es) ---------------------------------
+cur_layout="$(read_kv "${KBD_FILE}" XKBLAYOUT)"
+[ -n "${cur_layout}" ] || cur_layout="us"
+cur_variant="$(read_kv "${KBD_FILE}" XKBVARIANT)"
+cur_kbd="${cur_layout}${cur_variant:+:${cur_variant}}"
+
+tries=0
+while :; do
+	ans="$(${ASK} "BlornaxOS: keyboard [us/tr/tr-f/es], Enter to keep (${cur_kbd}):")" || ans=""
+	if [ -z "${ans}" ]; then
+		say "keeping keyboard layout: ${cur_kbd}."
+		break
+	fi
+	if parsed="$(resolve_keyboard "${ans}")"; then
+		chosen_layout="${parsed%% *}"
+		if [ "${parsed}" = "${chosen_layout}" ]; then
+			chosen_variant=""
+		else
+			chosen_variant="${parsed#* }"
+		fi
+		apply_keyboard "${chosen_layout}" "${chosen_variant}" "${cur_layout}" "${cur_variant}"
+		break
+	fi
+	tries=$((tries + 1))
+	if [ "${tries}" -ge 3 ]; then
+		say "invalid keyboard layout 3 times; keeping ${cur_kbd}."
+		break
+	fi
+	say "choose us, tr, tr-f, or es (or press Enter to keep ${cur_kbd})."
+done
+
+exit 0

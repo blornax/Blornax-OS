@@ -1,0 +1,20 @@
+[Unit]
+Description=BlornaxOS: optional language and keyboard layout for this session
+Documentation=file:/usr/local/lib/i2plive/locale-setup
+ConditionKernelCommandLine=boot=live
+# After live-config sets the image defaults; before the admin password prompt
+# (so the chosen keyboard layout applies there too) and before anyone logs in.
+After=live-config.service systemd-vconsole-setup.service systemd-ask-password-console.path
+Before=blornaxos-admin-password.service display-manager.service systemd-user-sessions.service getty@tty1.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/i2plive/locale-setup
+# Wait for the answer as long as it takes.
+TimeoutStartSec=infinity
+StandardOutput=journal+console
+StandardError=journal+console
+
+[Install]
+WantedBy=multi-user.target

@@ -26,10 +26,10 @@ DE_UPPER="$(echo "${DESKTOP}" | tr '[:lower:]' '[:upper:]')"
 PRIVACY="noroot hostname=localhost username=amnesia user-fullname=BlornaxOS \
 ipv6.disable=1 init_on_free=1 init_on_alloc=1 page_alloc.shuffle=1 \
 slab_nomerge randomize_kstack_offset=on vsyscall=none"
-BOOTAPPEND="boot=live components quiet splash ${PRIVACY}"
+BOOTAPPEND="boot=live components quiet splash locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul ${PRIVACY}"
 # The fail-safe entry keeps live-build's hardware-compatibility flags but must
 # not drop the privacy flags: people pick it exactly when something goes wrong.
-BOOTAPPEND_FAILSAFE="boot=live components ${PRIVACY} \
+BOOTAPPEND_FAILSAFE="boot=live components locales=tr_TR.UTF-8 keyboard-layouts=tr timezone=Europe/Istanbul ${PRIVACY} \
 memtest noapic noapm nodma nomce nosmp nosplash vga=788"
 
 lb config noauto \
@@ -38,7 +38,7 @@ lb config noauto \
 	--architectures amd64 \
 	--archive-areas "main contrib non-free-firmware" \
 	--binary-images iso-hybrid \
-	--debian-installer none \
+	--debian-installer live \
 	--apt-recommends false \
 	--apt-indices false \
 	--firmware-chroot false \
