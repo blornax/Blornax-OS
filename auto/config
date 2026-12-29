@@ -45,6 +45,7 @@ lb config noauto \
 	--security true \
 	--updates true \
 	--memtest none \
+	--compression xz \
 	--iso-application "BlornaxOS (${DESKTOP})" \
 	--iso-publisher "BlornaxOS" \
 	--iso-volume "BLORNAXOS_${DE_UPPER}" \

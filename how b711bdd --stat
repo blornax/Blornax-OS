@@ -1,0 +1,516 @@
+[33mcommit b711bdd7a35274561ea55d3f7ec15c5f7ce22d01[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mgithub-main[m[33m, [m[1;31mgithub/main[m[33m)[m
+Author: blornax <360366439+blornax@users.noreply.github.com>
+Date:   Tue Dec 29 03:26:05 2026 +0300
+
+    v1.3.0: boot-time language/keyboard prompt, extra tools, Turkish/Spanish defaults, site update
+
+[1mdiff --git a/config/hooks/live/0100-services.hook.chroot b/config/hooks/live/0100-services.hook.chroot[m
+[1mindex 3b9acda..bb47319 100755[m
+[1m--- a/config/hooks/live/0100-services.hook.chroot[m
+[1m+++ b/config/hooks/live/0100-services.hook.chroot[m
+[36m@@ -8,6 +8,14 @@[m [mchmod 0755 /usr/local/lib/i2plive/reseed-watch[m
+ systemctl enable i2plive-reseed-watch.service[m
+ systemctl enable NetworkManager.service[m
+ [m
+[32m+[m[32m# Optional language and keyboard layout, asked at boot before the admin[m
+[32m+[m[32m# password prompt so the chosen keyboard layout applies there too.[m
+[32m+[m[32mchmod 0755 /usr/local/lib/i2plive/locale-setup[m
+[32m+[m[32mfor tool in systemd-ask-password locale-gen setupcon udevadm; do[m
+[32m+[m	[32mcommand -v "${tool}" >/dev/null || { echo "0100-services: ${tool} missing" >&2; exit 1; }[m
+[32m+[m[32mdone[m
+[32m+[m[32msystemctl enable blornaxos-locale-setup.service[m
+[32m+[m
+ # Optional administration password, asked at boot (the image boots "noroot").[m
+ # Fail the build if a tool it needs is missing: without it there would be no[m
+ # way to administer the system, and no error until someone tried.[m
+[1mdiff --git a/config/includes.chroot/etc/systemd/system/blornaxos-admin-password.service b/config/includes.chroot/etc/systemd/system/blornaxos-admin-password.service[m
+[1mindex 8243833..04f4eea 100644[m
+[1m--- a/config/includes.chroot/etc/systemd/system/blornaxos-admin-password.service[m
+[1m+++ b/config/includes.chroot/etc/systemd/system/blornaxos-admin-password.service[m
+[36m@@ -4,7 +4,7 @@[m [mDocumentation=file:/usr/local/lib/i2plive/admin-password[m
+ ConditionKernelCommandLine=boot=live[m
+ # After live-config has created the user (and would have written sudo rules);[m
+ # before anyone can log in, so the question is answered first.[m
+[31m-After=live-config.service systemd-vconsole-setup.service systemd-ask-password-console.path[m
+[32m+[m[32mAfter=live-config.service systemd-vconsole-setup.service systemd-ask-password-console.path blornaxos-locale-setup.service[m
+ Before=display-manager.service systemd-user-sessions.service getty@tty1.service[m
+ [m
+ [Service][m
+[1mdiff --git a/config/includes.chroot/etc/systemd/system/blornaxos-locale-setup.service b/config/includes.chroot/etc/systemd/system/blornaxos-locale-setup.service[m
+[1mnew file mode 100644[m
+[1mindex 0000000..3f7fce4[m
+[1m--- /dev/null[m
+[1m+++ b/config/includes.chroot/etc/systemd/system/blornaxos-locale-setup.service[m
+[36m@@ -0,0 +1,20 @@[m
+[32m+[m[32m[Unit][m
+[32m+[m[32mDescription=BlornaxOS: optional language and keyboard layout for this session[m
+[32m+[m[32mDocumentation=file:/usr/local/lib/i2plive/locale-setup[m
+[32m+[m[32mConditionKernelCommandLine=boot=live[m
+[32m+[m[32m# After live-config sets the image defaults; before the admin password prompt[m
+[32m+[m[32m# (so the chosen keyboard layout applies there too) and before anyone logs in.[m
+[32m+[m[32mAfter=live-config.service systemd-vconsole-setup.service systemd-ask-password-console.path[m
+[32m+[m[32mBefore=blornaxos-admin-password.service display-manager.service systemd-user-sessions.service getty@tty1.service[m
+[32m+[m
+[32m+[m[32m[Service][m
+[32m+[m[32mType=oneshot[m
+[32m+[m[32mRemainAfterExit=yes[m
+[32m+[m[32mExecStart=/usr/local/lib/i2plive/locale-setup[m
+[32m+[m[32m# Wait for the answer as long as it takes.[m
+[32m+[m[32mTimeoutStartSec=infinity[m
+[32m+[m[32mStandardOutput=journal+console[m
+[32m+[m[32mStandardError=journal+console[m
+[32m+[m
+[32m+[m[32m[Install][m
+[32m+[m[32mWantedBy=multi-user.target[m
+[1mdiff --git a/config/includes.chroot/usr/local/lib/i2plive/admin-password b/config/includes.chroot/usr/local/lib/i2plive/admin-password[m
+[1mindex 1b0c41f..3ee45e6 100755[m
+[1m--- a/config/includes.chroot/usr/local/lib/i2plive/admin-password[m
+[1m+++ b/config/includes.chroot/usr/local/lib/i2plive/admin-password[m
+[36m@@ -13,13 +13,18 @@[m
+ #                  desktop's password dialogs (polkit) ask for THIS password.[m
+ #[m
+ # The question goes through systemd-ask-password, which shows it on the boot[m
+[31m-# console. The console keyboard layout is US (/etc/default/keyboard).[m
+[32m+[m[32m# console. The keyboard layout is whichever blornaxos-locale-setup (or the boot[m
+[32m+[m[32m# line) configured.[m
+ export LC_ALL=C[m
+ set -u[m
+ [m
+ ASK="systemd-ask-password --timeout=0 --emoji=no --echo=masked"[m
+ SUDOERS=/etc/sudoers.d/blornaxos-admin[m
+ [m
+[32m+[m[32mKBD_LAYOUT="$(awk -F= '$1 == "XKBLAYOUT" { v=$2; gsub(/["[:space:]]/, "", v); print v; exit }' /etc/default/keyboard 2>/dev/null || true)"[m
+[32m+[m[32mKBD_VARIANT="$(awk -F= '$1 == "XKBVARIANT" { v=$2; gsub(/["[:space:]]/, "", v); print v; exit }' /etc/default/keyboard 2>/dev/null || true)"[m
+[32m+[m[32mKBD_LABEL="${KBD_LAYOUT:-us}${KBD_VARIANT:+:${KBD_VARIANT}}"[m
+[32m+[m
+ USERNAME=amnesia[m
+ for arg in $(cat /proc/cmdline); do[m
+ 	case "${arg}" in[m
+[36m@@ -37,7 +42,7 @@[m [mpasswd -l root >/dev/null 2>&1 || true[m
+ [m
+ tries=0[m
+ while :; do[m
+[31m-	pw="$(${ASK} "BlornaxOS: type an administration (root) password for this session, or press Enter to skip (US keyboard):")" || pw=""[m
+[32m+[m	[32mpw="$(${ASK} "BlornaxOS: type an administration (root) password for this session, or press Enter to skip (${KBD_LABEL} keyboard):")" || pw=""[m
+ 	if [ -z "${pw}" ]; then[m
+ 		say "no administration password; root and sudo are off for this session."[m
+ 		exit 0[m
+[1mdiff --git a/config/includes.chroot/usr/local/lib/i2plive/locale-setup b/config/includes.chroot/usr/local/lib/i2plive/locale-setup[m
+[1mnew file mode 100755[m
+[1mindex 0000000..07553d0[m
+[1m--- /dev/null[m
+[1m+++ b/config/includes.chroot/usr/local/lib/i2plive/locale-setup[m
+[36m@@ -0,0 +1,202 @@[m
+[32m+[m[32m#!/bin/sh[m
+[32m+[m[32m# Boot-time question: optional language (en/tr/es) and keyboard layout[m
+[32m+[m[32m# (us/tr/tr-f/es) for this session. Run by blornaxos-locale-setup.service,[m
+[32m+[m[32m# after live-config and before blornaxos-admin-password.service and the login[m
+[32m+[m[32m# screen.[m
+[32m+[m[32m#[m
+[32m+[m[32m#   Enter (empty)  keep the image's default (as set by the boot line / config).[m
+[32m+[m[32m#   a choice       update the session locale (/etc/locale.conf + systemd env)[m
+[32m+[m[32m#                  and/or keyboard layout (/etc/default/keyboard, console and[m
+[32m+[m[32m#                  input devices) in RAM for this session only.[m
+[32m+[m[32m#[m
+[32m+[m[32m# Runs before the admin password prompt so that the chosen keyboard layout is[m
+[32m+[m[32m# already active when the user types the optional root password.[m
+[32m+[m[32mexport LC_ALL=C[m
+[32m+[m[32mset -u[m
+[32m+[m
+[32m+[m[32mASK="systemd-ask-password --timeout=0 --emoji=no --echo=yes"[m
+[32m+[m[32mLOCALE_CONF=/etc/locale.conf[m
+[32m+[m[32mDEFAULT_LOCALE=/etc/default/locale[m
+[32m+[m[32mLOCALE_GEN=/etc/locale.gen[m
+[32m+[m[32mKBD_FILE=/etc/default/keyboard[m
+[32m+[m
+[32m+[m[32msay() { echo "blornaxos-locale: $*"; }[m
+[32m+[m
+[32m+[m[32mread_kv() {[m
+[32m+[m	[32m[ -r "$1" ] || return 0[m
+[32m+[m	[32mawk -F= -v k="$2" '[m
+[32m+[m		[32m$1 == k {[m
+[32m+[m			[32mv = substr($0, index($0, "=") + 1)[m
+[32m+[m			[32mgsub(/^[[:space:]"]+|[[:space:]"]+$/, "", v)[m
+[32m+[m			[32mprint v[m
+[32m+[m			[32mexit[m
+[32m+[m		[32m}' "$1"[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32mset_kv() {[m
+[32m+[m	[32mlocal file="$1" key="$2" val="$3"[m
+[32m+[m	[32mif grep -qE "^${key}=" "${file}"; then[m
+[32m+[m		[32msed -i "s|^${key}=.*|${key}=\"${val}\"|" "${file}"[m
+[32m+[m	[32melse[m
+[32m+[m		[32mprintf '%s="%s"\n' "${key}" "${val}" >> "${file}"[m
+[32m+[m	[32mfi[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32mresolve_locale() {[m
+[32m+[m	[32mlocal lower[m
+[32m+[m	[32mlower="$(printf '%s' "$1" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | tr '[:upper:]' '[:lower:]')"[m
+[32m+[m	[32mcase "${lower}" in[m
+[32m+[m		[32m1|en|en_us|en-us|en_us.utf-8|en_us.utf8|english) echo "en_US.UTF-8" ;;[m
+[32m+[m		[32m2|tr|tr_tr|tr-tr|tr_tr.utf-8|tr_tr.utf8|turkish|turkce) echo "tr_TR.UTF-8" ;;[m
+[32m+[m		[32m3|es|es_es|es-es|es_es.utf-8|es_es.utf8|spanish|espanol|ispanyolca) echo "es_ES.UTF-8" ;;[m
+[32m+[m		[32m*) return 1 ;;[m
+[32m+[m	[32mesac[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32mlocale_is_generated() {[m
+[32m+[m	[32mlocal norm[m
+[32m+[m	[32mnorm="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed 's/utf-8/utf8/')"[m
+[32m+[m	[32mlocale -a 2>/dev/null | tr '[:upper:]' '[:lower:]' | sed 's/utf-8/utf8/' | grep -qxF "${norm}"[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32mapply_locale() {[m
+[32m+[m	[32mlocal loc="$1" cur="$2" tmp loc_re[m
+[32m+[m	[32mif [ "${loc}" = "${cur}" ]; then[m
+[32m+[m		[32msay "keeping language: ${cur}."[m
+[32m+[m		[32mreturn 0[m
+[32m+[m	[32mfi[m
+[32m+[m	[32mif ! locale_is_generated "${loc}"; then[m
+[32m+[m		[32mloc_re="$(printf '%s' "${loc}" | sed 's/\./\\./g')"[m
+[32m+[m		[32mif [ ! -r "${LOCALE_GEN}" ] || ! grep -qE "^#?[[:space:]]*${loc_re}[[:space:]]+UTF-8[[:space:]]*$" "${LOCALE_GEN}"; then[m
+[32m+[m			[32msay "locale '${loc}' is not available; keeping ${cur}."[m
+[32m+[m			[32mreturn 1[m
+[32m+[m		[32mfi[m
+[32m+[m		[32msay "generating locale ${loc}..."[m
+[32m+[m		[32msed -i -E "s|^#?[[:space:]]*(${loc_re}[[:space:]]+UTF-8)[[:space:]]*$|\1|" "${LOCALE_GEN}"[m
+[32m+[m		[32mif ! locale-gen --keep-existing >/dev/null 2>&1 || ! locale_is_generated "${loc}"; then[m
+[32m+[m			[32msay "failed to generate '${loc}'; keeping ${cur}."[m
+[32m+[m			[32mreturn 1[m
+[32m+[m		[32mfi[m
+[32m+[m	[32mfi[m
+[32m+[m
+[32m+[m	[32mtmp="$(mktemp "${LOCALE_CONF}.XXXXXX")"[m
+[32m+[m	[32mprintf 'LANG=%s\n' "${loc}" > "${tmp}"[m
+[32m+[m	[32mchmod 0644 "${tmp}"[m
+[32m+[m	[32mmv -f "${tmp}" "${LOCALE_CONF}"[m
+[32m+[m	[32mif [ -e "${DEFAULT_LOCALE}" ] && [ ! -L "${DEFAULT_LOCALE}" ]; then[m
+[32m+[m		[32mprintf 'LANG=%s\n' "${loc}" > "${DEFAULT_LOCALE}"[m
+[32m+[m	[32mfi[m
+[32m+[m	[32mif command -v systemctl >/dev/null 2>&1; then[m
+[32m+[m		[32msystemctl set-environment "LANG=${loc}" >/dev/null 2>&1 || true[m
+[32m+[m	[32mfi[m
+[32m+[m	[32msay "language set to ${loc}."[m
+[32m+[m	[32mreturn 0[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m# Prints "<layout> <variant>" (variant may be empty).[m
+[32m+[m[32mresolve_keyboard() {[m
+[32m+[m	[32mlocal lower[m
+[32m+[m	[32mlower="$(printf '%s' "$1" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | tr '[:upper:]' '[:lower:]')"[m
+[32m+[m	[32mcase "${lower}" in[m
+[32m+[m		[32m1|us|en)       echo "us " ;;[m
+[32m+[m		[32m2|tr|tr-q|trq|tr:q) echo "tr " ;;[m
+[32m+[m		[32m3|tr-f|trf|tr:f)    echo "tr f" ;;[m
+[32m+[m		[32m4|es)          echo "es " ;;[m
+[32m+[m		[32m*) return 1 ;;[m
+[32m+[m	[32mesac[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32mapply_keyboard() {[m
+[32m+[m	[32mlocal layout="$1" variant="$2" cur_layout="$3" cur_variant="$4" label cfg[m
+[32m+[m	[32mif [ "${layout}" = "${cur_layout}" ] && [ "${variant}" = "${cur_variant}" ]; then[m
+[32m+[m		[32mlabel="${cur_layout}${cur_variant:+:${cur_variant}}"[m
+[32m+[m		[32msay "keeping keyboard layout: ${label}."[m
+[32m+[m		[32mreturn 0[m
+[32m+[m	[32mfi[m
+[32m+[m	[32mif [ ! -f "${KBD_FILE}" ]; then[m
+[32m+[m		[32mcat > "${KBD_FILE}" <<-EOF[m
+[32m+[m			[32mXKBMODEL="pc105"[m
+[32m+[m			[32mXKBLAYOUT="${layout}"[m
+[32m+[m			[32mXKBVARIANT="${variant}"[m
+[32m+[m			[32mXKBOPTIONS=""[m
+[32m+[m			[32mBACKSPACE="guess"[m
+[32m+[m		[32mEOF[m
+[32m+[m	[32melse[m
+[32m+[m		[32mset_kv "${KBD_FILE}" XKBLAYOUT "${layout}"[m
+[32m+[m		[32mset_kv "${KBD_FILE}" XKBVARIANT "${variant}"[m
+[32m+[m	[32mfi[m
+[32m+[m	[32mif command -v debconf-set-selections >/dev/null 2>&1; then[m
+[32m+[m		[32mcfg="$(mktemp /tmp/blornaxos-kbd.XXXXXX)"[m
+[32m+[m		[32m{[m
+[32m+[m			[32mecho "keyboard-configuration keyboard-configuration/layoutcode select ${layout}"[m
+[32m+[m			[32mecho "keyboard-configuration keyboard-configuration/variantcode select ${variant}"[m
+[32m+[m		[32m} > "${cfg}"[m
+[32m+[m		[32mdebconf-set-selections < "${cfg}" >/dev/null 2>&1 || true[m
+[32m+[m		[32mrm -f "${cfg}"[m
+[32m+[m	[32mfi[m
+[32m+[m	[32mif command -v setupcon >/dev/null 2>&1; then[m
+[32m+[m		[32msetupcon -k >/dev/null 2>&1 || true[m
+[32m+[m	[32mfi[m
+[32m+[m	[32mif command -v udevadm >/dev/null 2>&1; then[m
+[32m+[m		[32mudevadm trigger --subsystem-match=input --action=change >/dev/null 2>&1 || true[m
+[32m+[m	[32mfi[m
+[32m+[m	[32mlabel="${layout}${variant:+:${variant}}"[m
+[32m+[m	[32msay "keyboard layout set to ${label}."[m
+[32m+[m	[32mreturn 0[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m# --- 1. Language (en / tr / es) -----------------------------------------------[m
+[32m+[m[32mcur_lang="$(read_kv "${LOCALE_CONF}" LANG)"[m
+[32m+[m[32m[ -n "${cur_lang}" ] || cur_lang="$(read_kv "${DEFAULT_LOCALE}" LANG)"[m
+[32m+[m[32m[ -n "${cur_lang}" ] || cur_lang="en_US.UTF-8"[m
+[32m+[m
+[32m+[m[32mtries=0[m
+[32m+[m[32mwhile :; do[m
+[32m+[m	[32mans="$(${ASK} "BlornaxOS: language [en/tr/es], Enter to keep (${cur_lang}):")" || ans=""[m
+[32m+[m	[32mif [ -z "${ans}" ]; then[m
+[32m+[m		[32msay "keeping language: ${cur_lang}."[m
+[32m+[m		[32mbreak[m
+[32m+[m	[32mfi[m
+[32m+[m	[32mif chosen_lang="$(resolve_locale "${ans}")" && apply_locale "${chosen_lang}" "${cur_lang}"; then[m
+[32m+[m		[32mbreak[m
+[32m+[m	[32mfi[m
+[32m+[m	[32mtries=$((tries + 1))[m
+[32m+[m	[32mif [ "${tries}" -ge 3 ]; then[m
+[32m+[m		[32msay "invalid language 3 times; keeping ${cur_lang}."[m
+[32m+[m		[32mbreak[m
+[32m+[m	[32mfi[m
+[32m+[m	[32msay "choose en, tr, or es (or press Enter to keep ${cur_lang})."[m
+[32m+[m[32mdone[m
+[32m+[m
+[32m+[m[32m# --- 2. Keyboard layout (us / tr / tr-f / es) ---------------------------------[m
+[32m+[m[32mcur_layout="$(read_kv "${KBD_FILE}" XKBLAYOUT)"[m
+[32m+[m[32m[ -n "${cur_layout}" ] || cur_layout="us"[m
+[32m+[m[32mcur_variant="$(read_kv "${KBD_FILE}" XKBVARIANT)"[m
+[32m+[m[32mcur_kbd="${cur_layout}${cur_variant:+:${cur_variant}}"[m
+[32m+[m
+[32m+[m[32mtries=0[m
+[32m+[m[32mwhile :; do[m
+[32m+[m	[32mans="$(${ASK} "BlornaxOS: keyboard [us/tr/tr-f/es], Enter to keep (${cur_kbd}):")" || ans=""[m
+[32m+[m	[32mif [ -z "${ans}" ]; then[m
+[32m+[m		[32msay "keeping keyboard layout: ${cur_kbd}."[m
+[32m+[m		[32mbreak[m
+[32m+[m	[32mfi[m
+[32m+[m	[32mif parsed="$(resolve_keyboard "${ans}")"; then[m
+[32m+[m		[32mchosen_layout="${parsed%% *}"[m
+[32m+[m		[32mif [ "${parsed}" = "${chosen_layout}" ]; then[m
+[32m+[m			[32mchosen_variant=""[m
+[32m+[m		[32melse[m
+[32m+[m			[32mchosen_variant="${parsed#* }"[m
+[32m+[m		[32mfi[m
+[32m+[m		[32mapply_keyboard "${chosen_layout}" "${chosen_variant}" "${cur_layout}" "${cur_variant}"[m
+[32m+[m		[32mbreak[m
+[32m+[m	[32mfi[m
+[32m+[m	[32mtries=$((tries + 1))[m
+[32m+[m	[32mif [ "${tries}" -ge 3 ]; then[m
+[32m+[m		[32msay "invalid keyboard layout 3 times; keeping ${cur_kbd}."[m
+[32m+[m		[32mbreak[m
+[32m+[m	[32mfi[m
+[32m+[m	[32msay "choose us, tr, tr-f, or es (or press Enter to keep ${cur_kbd})."[m
+[32m+[m[32mdone[m
+[32m+[m
+[32m+[m[32mexit 0[m
+[1mdiff --git a/config/package-lists/base.list.chroot b/config/package-lists/base.list.chroot[m
+[1mindex 8874fc6..d0e4c73 100644[m
+[1m--- a/config/package-lists/base.list.chroot[m
+[1m+++ b/config/package-lists/base.list.chroot[m
+[36m@@ -47,3 +47,32 @@[m [mprocps[m
+ less[m
+ nano[m
+ fonts-dejavu[m
+[32m+[m
+[32m+[m[32mqbittorrent[m
+[32m+[m[32mkeepassxc[m
+[32m+[m[32mmat2[m
+[32m+[m[32mmetadata-cleaner[m
+[32m+[m[32mbleachbit[m
+[32m+[m[32mcryptsetup[m
+[32m+[m[32mgnupg[m
+[32m+[m[32mmacchanger[m
+[32m+[m[32mgufw[m
+[32m+[m[32mwireshark[m
+[32m+[m[32mnmap[m
+[32m+[m[32mhexchat[m
+[32m+[m[32mcurl[m
+[32m+[m[32mtorsocks[m
+[32m+[m[32monionshare[m
+[32m+[m[32mmpv[m
+[32m+[m[32mflameshot[m
+[32m+[m[32mfastfetch[m
+[32m+[m[32mhtop[m
+[32m+[m
+[32m+[m[32mlocales[m
+[32m+[m[32mkeyboard-configuration[m
+[32m+[m[32mconsole-setup[m
+[32m+[m[32mtask-turkish[m
+[32m+[m[32mtask-turkish-desktop[m
+[32m+[m
+[32m+[m[32mtask-spanish[m
+[32m+[m[32mtask-spanish-desktop[m
+
+[33mcommit e61c4778adc3005212dba2c6f7fe68fbbf84956a[m
+Author: blornax <360366439+blornax@users.noreply.github.com>
+Date:   Tue Dec 22 23:51:24 2026 +0300
+
+    Fix the final RAM wipe (noexec /run) and the power off after the boot medium is pulled
+
+[1mdiff --git a/config/includes.chroot/usr/lib/systemd/system-shutdown/i2plive-memwipe b/config/includes.chroot/usr/lib/systemd/system-shutdown/i2plive-memwipe[m
+[1mindex fd23246..62ffd54 100755[m
+[1m--- a/config/includes.chroot/usr/lib/systemd/system-shutdown/i2plive-memwipe[m
+[1m+++ b/config/includes.chroot/usr/lib/systemd/system-shutdown/i2plive-memwipe[m
+[36m@@ -14,8 +14,10 @@[m [mD=/run/i2plive/memwipe[m
+ echo "i2plive: wiping memory before ${1:-shutdown}..." > /dev/console 2>/dev/null[m
+ [m
+ # Release clean page cache first so sdmem can claim (and overwrite) it.[m
+[31m-sync[m
+[32m+[m[32m/usr/bin/sync[m
+ echo 3 > /proc/sys/vm/drop_caches 2>/dev/null[m
+ [m
+[31m-# -f: no /dev/urandom (fast)  -l -l: a single random pass (fast enough for shutdown)[m
+[32m+[m[32m# sdmem fills all free memory, so the OOM killer ends it: make it the first[m
+[32m+[m[32m# choice. -f: no /dev/urandom (fast)  -l -l: a single random pass.[m
+[32m+[m[32mecho 1000 > /proc/self/oom_score_adj 2>/dev/null[m
+ exec "${D}/ld.so" --library-path "${D}" "${D}/sdmem" -f -l -l[m
+[1mdiff --git a/config/includes.chroot/usr/local/lib/i2plive/emergency-shutdown b/config/includes.chroot/usr/local/lib/i2plive/emergency-shutdown[m
+[1mindex 5b975eb..56df788 100755[m
+[1m--- a/config/includes.chroot/usr/local/lib/i2plive/emergency-shutdown[m
+[1m+++ b/config/includes.chroot/usr/local/lib/i2plive/emergency-shutdown[m
+[36m@@ -3,18 +3,34 @@[m
+ #[m
+ # Everything used here is pinned in RAM by memlockd (see[m
+ # /etc/memlockd.d/i2plive.cfg), since the squashfs can no longer be read.[m
+[31m-# --force skips the orderly stop of services (which could hang on the[m
+[31m-# missing medium) but systemd-shutdown still kills all processes, unmounts,[m
+[31m-# runs the sdmem hook in /usr/lib/systemd/system-shutdown/ and powers off.[m
+[32m+[m[32m# The orderly stop of services is skipped (it could hang on the missing[m
+[32m+[m[32m# medium); systemd-shutdown still kills all processes, unmounts, runs the[m
+[32m+[m[32m# sdmem hook in /usr/lib/systemd/system-shutdown/ a second time and powers off.[m
+[32m+[m
+[32m+[m[32m# Full paths and PATH=/usr/bin: with the medium gone, searching other PATH[m
+[32m+[m[32m# directories needs directory blocks from the squashfs and fails with EIO.[m
+[32m+[m[32m# The programs themselves are pinned in RAM by memlockd.[m
+[32m+[m[32mPATH=/usr/bin[m
+[32m+[m[32mexport PATH[m
+ [m
+ echo "i2plive: boot medium removed - emergency wipe and power off" > /dev/kmsg 2>/dev/null[m
+ [m
+ # Stop anything that could still be writing session data.[m
+[31m-systemctl kill --signal=SIGKILL i2pd.service display-manager.service 2>/dev/null[m
+[31m-for pid in $(ps -eo uid=,pid= | mawk '$1 >= 1000 && $1 < 60000 { print $2 }'); do[m
+[32m+[m[32m/usr/bin/systemctl kill --signal=SIGKILL i2pd.service display-manager.service 2>/dev/null[m
+[32m+[m[32mfor pid in $(/usr/bin/ps -eo uid=,pid= | /usr/bin/mawk '$1 >= 1000 && $1 < 60000 { print $2 }'); do[m
+ 	kill -KILL "${pid}" 2>/dev/null[m
+ done[m
+ [m
+ /usr/local/lib/i2plive/wipe-ram-data --force[m
+ [m
+[31m-exec systemctl --force poweroff[m
+[32m+[m[32m# Power off without starting a new program. wipe-ram-data skips its cache[m
+[32m+[m[32m# drop on this path, but the medium is gone, so starting anything that is not[m
+[32m+[m[32m# already pinned is a gamble; kill is a shell builtin. SIGRTMIN+14 asks[m
+[32m+[m[32m# systemd (PID 1) for an immediate power off, like "systemctl --force[m
+[32m+[m[32m# poweroff": systemd-shutdown (pinned by memlockd) kills every process and[m
+[32m+[m[32m# then runs the sdmem hook, when almost all RAM is free. glibc's SIGRTMIN is[m
+[32m+[m[32m# 34, so that is signal 48.[m
+[32m+[m[32m#[m
+[32m+[m[32m# Before this fix (QEMU test): "exec systemctl" failed with "Input/output[m
+[32m+[m[32m# error", nothing powered off and the 30 s backstop forced it, skipping sdmem.[m
+[32m+[m[32mkill -48 1[m
+[1mdiff --git a/config/includes.chroot/usr/local/lib/i2plive/memwipe-stage b/config/includes.chroot/usr/local/lib/i2plive/memwipe-stage[m
+[1mindex 6ad2b23..f7505f2 100755[m
+[1m--- a/config/includes.chroot/usr/local/lib/i2plive/memwipe-stage[m
+[1m+++ b/config/includes.chroot/usr/local/lib/i2plive/memwipe-stage[m
+[36m@@ -37,4 +37,11 @@[m [mwhile read -r lib; do[m
+ done[m
+ [m
+ [ -e "${DEST}/ld.so" ] || { echo "memwipe-stage: dynamic loader not found" >&2; exit 1; }[m
+[32m+[m[32m# /run is mounted noexec, so nothing could start the staged copy: the[m
+[32m+[m[32m# shutdown hook's [ -x ] test failed and sdmem never ran (found with[m
+[32m+[m[32m# scripts/ram-wipe-test.sh and a serial console in QEMU). Allow exec on /run.[m
+[32m+[m[32m# Only root can write to /run itself; users already have exec on /tmp and[m
+[32m+[m[32m# their home, so this does not give them anything new.[m
+[32m+[m[32mmount -o remount,exec /run[m
+[32m+[m
+ echo "memwipe-stage: sdmem staged in ${DEST}"[m
+[1mdiff --git a/config/includes.chroot/usr/local/lib/i2plive/wipe-ram-data b/config/includes.chroot/usr/local/lib/i2plive/wipe-ram-data[m
+[1mindex 403a35e..7d696e3 100755[m
+[1m--- a/config/includes.chroot/usr/local/lib/i2plive/wipe-ram-data[m
+[1m+++ b/config/includes.chroot/usr/local/lib/i2plive/wipe-ram-data[m
+[36m@@ -10,17 +10,20 @@[m
+ #   wipe-ram-data           only runs while the system is shutting down[m
+ #   wipe-ram-data --force   run now (emergency path; caller killed sessions)[m
+ set -u[m
+[32m+[m[32m# Full paths: this also runs after the live medium is gone (see emergency-shutdown).[m
+[32m+[m[32mPATH=/usr/bin[m
+[32m+[m[32mexport PATH[m
+ [m
+[31m-grep -qw 'boot=live' /proc/cmdline || { echo "wipe-ram-data: not a live system, refusing" >&2; exit 1; }[m
+[32m+[m[32m/usr/bin/grep -qw 'boot=live' /proc/cmdline || { echo "wipe-ram-data: not a live system, refusing" >&2; exit 1; }[m
+ [m
+ # Test mode only (scripts/ram-wipe-test.sh): measure what RAM keeps without the wipe.[m
+[31m-if grep -qw 'i2plive.memwipe=off' /proc/cmdline; then[m
+[32m+[m[32mif /usr/bin/grep -qw 'i2plive.memwipe=off' /proc/cmdline; then[m
+ 	echo "wipe-ram-data: disabled by i2plive.memwipe=off (test mode)" >&2[m
+ 	exit 0[m
+ fi[m
+ [m
+ if [ "${1:-}" != "--force" ]; then[m
+[31m-	state="$(systemctl is-system-running 2>/dev/null || true)"[m
+[32m+[m	[32mstate="$(/usr/bin/systemctl is-system-running 2>/dev/null || true)"[m
+ 	if [ "${state}" != "stopping" ]; then[m
+ 		echo "wipe-ram-data: system is '${state}', not shutting down; nothing done" >&2[m
+ 		exit 0[m
+[36m@@ -36,9 +39,14 @@[m [mfor dir in \[m
+ 	/etc/NetworkManager/system-connections /var/lib/NetworkManager \[m
+ 	/run/log/journal /run/i2plive/dns[m
+ do[m
+[31m-	[ -d "${dir}" ] && find "${dir}" -xdev -mindepth 1 -delete 2>/dev/null[m
+[32m+[m	[32m[ -d "${dir}" ] && /usr/bin/find "${dir}" -xdev -mindepth 1 -delete 2>/dev/null[m
+ done[m
+ [m
+[31m-sync[m
+[31m-echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true[m
+[32m+[m[32m/usr/bin/sync[m
+[32m+[m[32m# Not on the emergency path: dropping the dentry/inode caches with the medium[m
+[32m+[m[32m# gone makes every later exec fail (QEMU test: systemd could not start[m
+[32m+[m[32m# systemd-shutdown and froze). Deleted tmpfs files free their pages anyway.[m
+[32m+[m[32mif [ "${1:-}" != "--force" ]; then[m
+[32m+[m	[32mecho 3 > /proc/sys/vm/drop_caches 2>/dev/null || true[m
+[32m+[m[32mfi[m
+ exit 0[m
+
+[33mcommit 985dddf3255994154ad41d95241fcf24bc4fd2e7[m
+Author: blornax <360366439+blornax@users.noreply.github.com>
+Date:   Mon Dec 21 22:32:18 2026 +0300
+
+    RAM wipe test: file-backed guest RAM, marker count, test-only memwipe=off
+
+[1mdiff --git a/config/includes.chroot/usr/local/lib/i2plive/memwipe-stage b/config/includes.chroot/usr/local/lib/i2plive/memwipe-stage[m
+[1mindex 1900036..6ad2b23 100755[m
+[1m--- a/config/includes.chroot/usr/local/lib/i2plive/memwipe-stage[m
+[1m+++ b/config/includes.chroot/usr/local/lib/i2plive/memwipe-stage[m
+[36m@@ -12,6 +12,14 @@[m [mset -eu[m
+ SDMEM=/usr/bin/sdmem[m
+ DEST=/run/i2plive/memwipe[m
+ [m
+[32m+[m[32m# Test mode only (scripts/ram-wipe-test.sh): without the staged copy the[m
+[32m+[m[32m# systemd-shutdown hook does nothing, so no sdmem pass runs.[m
+[32m+[m[32mif grep -qw 'i2plive.memwipe=off' /proc/cmdline; then[m
+[32m+[m	[32mrm -rf "${DEST}"[m
+[32m+[m	[32mecho "memwipe-stage: disabled by i2plive.memwipe=off (test mode)"[m
+[32m+[m	[32mexit 0[m
+[32m+[m[32mfi[m
+[32m+[m
+ [ -x "${SDMEM}" ] || { echo "memwipe-stage: ${SDMEM} missing (secure-delete not installed)" >&2; exit 1; }[m
+ [m
+ rm -rf "${DEST}"[m
+[1mdiff --git a/config/includes.chroot/usr/local/lib/i2plive/wipe-ram-data b/config/includes.chroot/usr/local/lib/i2plive/wipe-ram-data[m
+[1mindex cbd63ca..403a35e 100755[m
+[1m--- a/config/includes.chroot/usr/local/lib/i2plive/wipe-ram-data[m
+[1m+++ b/config/includes.chroot/usr/local/lib/i2plive/wipe-ram-data[m
+[36m@@ -13,6 +13,12 @@[m [mset -u[m
+ [m
+ grep -qw 'boot=live' /proc/cmdline || { echo "wipe-ram-data: not a live system, refusing" >&2; exit 1; }[m
+ [m
+[32m+[m[32m# Test mode only (scripts/ram-wipe-test.sh): measure what RAM keeps without the wipe.[m
+[32m+[m[32mif grep -qw 'i2plive.memwipe=off' /proc/cmdline; then[m
+[32m+[m	[32mecho "wipe-ram-data: disabled by i2plive.memwipe=off (test mode)" >&2[m
+[32m+[m	[32mexit 0[m
+[32m+[m[32mfi[m
+[32m+[m
+ if [ "${1:-}" != "--force" ]; then[m
+ 	state="$(systemctl is-system-running 2>/dev/null || true)"[m
+ 	if [ "${state}" != "stopping" ]; then[m
