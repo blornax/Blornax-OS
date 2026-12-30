@@ -41,3 +41,6 @@ docs/
 brag-output*/
 __pycache__/
 build-*.log
+
+brag-output-*/
+Ekran Görüntüsü *.png
