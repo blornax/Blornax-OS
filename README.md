@@ -6,6 +6,7 @@ through [I2P](https://geti2p.net) (`i2pd`) instead of Tor. Built with
 
 - Website: <https://blornax.github.io/Blornax-OS/>
 - Download: [latest release](https://github.com/blornax/Blornax-OS/releases/latest)
+- Download last vers gnome: https://sourceforge.net/projects/blornax-os/
 
 > **Early project.** BlornaxOS is young and has not been independently
 > audited. Do not rely on it alone if your safety depends on staying anonymous.
